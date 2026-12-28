@@ -7,8 +7,10 @@ data/snapshot.json 하나로 만든다.
 from __future__ import annotations
 
 import json
+import re
 import sys
 import time
+from datetime import date, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -51,6 +53,9 @@ QUESTION_ORDER = [
 ]
 
 MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+
+# AI 답변 원문에서 시기(달, 계절, 건기·우기, 시즌)를 말했는지 세는 정규식
+SEASON_RE = re.compile(r"(\d{1,2}\s*월|겨울|여름|봄|가을|건기|우기|시즌|성수기|비수기|단풍|벚꽃|연중|사계절)")
 
 
 def load(name: str) -> dict:
@@ -138,8 +143,10 @@ def main() -> int:
                 "url": f"{KO}/q/{slug}",
             })
         items.sort(key=lambda x: (x["best_rank"], -x["models_named"], x["name"]))
+        season_models = [MODEL_LABELS.get(r["model_id"], r["model_id"]) for r in q["responses"] if SEASON_RE.search(r.get("response_text", ""))]
         questions.append({
             "slug": slug,
+            "season": {"mentioned": len(season_models), "total": len(q["responses"]), "models": season_models},
             "label": QUESTION_LABELS[slug],
             "text": text,
             "week_start": q_week,
@@ -186,6 +193,18 @@ def main() -> int:
         })
     countries.sort(key=lambda c: c["genrank"]["rank"])
 
+    # 지난주와 이번 주 순위 변동 (측정 주마다 다시 찾아올 이유)
+    moves = []
+    for c in countries:
+        prev = c["genrank"]["previous_rank"]
+        cur = c["genrank"]["rank"]
+        if prev is not None and prev != cur:
+            moves.append({"slug": c["slug"], "name": c["name"], "prev": prev, "rank": cur, "delta": prev - cur})
+    risers = sorted([m for m in moves if m["delta"] > 0], key=lambda m: -m["delta"])[:3]
+    fallers = sorted([m for m in moves if m["delta"] < 0], key=lambda m: m["delta"])[:3]
+    week_changes = {"changed": len(moves), "total": len(countries), "risers": risers, "fallers": fallers,
+                    "next_week": (date.fromisoformat(week_start) + timedelta(days=7)).isoformat()}
+
     # 월별 통계 (검산 문장에 쓴다)
     monthly = []
     for mi in range(12):
@@ -223,6 +242,8 @@ def main() -> int:
                 "/api/v2/models", "/api/v2/runs",
             ],
             "snapshot_requests": len(manifest.get("requests", [])),
+            "week_changes": week_changes,
+            "season_total": {"mentioned": sum(q["season"]["mentioned"] for q in questions), "total": sum(q["season"]["total"] for q in questions)},
         },
         "models": [{"id": m["model_id"], "name": MODEL_LABELS.get(m["model_id"], m["name"]),
                     "api_name": m["name"], "provider": m["provider"], "weight": m["weight"]}

@@ -302,6 +302,42 @@ def test_unknown_url_returns_404(browser, server):
     ctx.close()
 
 
+def test_home_shows_week_moves_and_season_fact(browser, server):
+    ctx, page, w = open_page(browser, "/")
+    content = page.content()
+    assert "31곳의 순위가 바뀌었습니다" in content
+    assert "달이나 계절을 말한 답변은 20개" in content
+    assert page.locator(".movebar").is_visible()
+    assert page.locator("section.season table tbody tr").count() == 7
+    assert page.locator("#rows .mv").count() >= 1
+    ctx.close()
+
+
+def test_country_has_calendar_links_and_next_steps(browser, server):
+    ctx, page, w = open_page(browser, "/c/태국/")
+    links = page.locator("table.mtable a.ics")
+    assert links.count() == 12
+    first = links.first
+    assert first.get_attribute("download") == "galdal-2-1.ics"
+    href = first.get_attribute("href")
+    assert href.startswith("data:text/calendar")
+    assert page.locator(".todo li").count() == 4
+    assert "여기어때" in page.locator(".todo").inner_text()
+    w.clean()
+    ctx.close()
+
+
+def test_calendar_link_downloads_ics(browser, server):
+    ctx, page, w = open_page(browser, "/c/태국/")
+    with page.expect_download() as dl:
+        page.locator("table.mtable a.ics").first.click()
+    d = dl.value
+    assert d.suggested_filename.endswith(".ics")
+    body = Path(d.path()).read_text(encoding="utf-8", errors="ignore")
+    assert "BEGIN:VCALENDAR" in body and "태국 1월" in body
+    ctx.close()
+
+
 def test_fonts_and_assets_loaded(browser, server):
     ctx, page, w = open_page(browser, "/")
     fonts = page.evaluate("() => Array.from(document.fonts).map(f => f.family + ':' + f.status)")

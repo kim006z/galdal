@@ -91,6 +91,12 @@
     rankLink.rel = "noopener";
     rankLink.title = "GenRank.com 국가 순위 " + c.rank + "위 (측정 주 " + data.week + ")";
     rank.appendChild(rankLink);
+    if (c.prev !== null && c.prev !== undefined && c.prev !== c.rank) {
+      var d = c.prev - c.rank;
+      var mv = make("span", "mv " + (d > 0 ? "up" : "down"), (d > 0 ? "▲" : "▼") + Math.abs(d));
+      mv.title = "지난주 " + c.prev + "위 → 이번 주 " + c.rank + "위";
+      rank.appendChild(mv);
+    }
     li.appendChild(rank);
 
     var who = make("span", "who");
@@ -254,6 +260,17 @@
     liveState = "failed";
     if (el.liveFail) el.liveFail.hidden = false;
     render();
+  }
+
+  // 새 측정 주가 지났는데 이 쪽이 지난 판이면 알려 준다 (한국 시간 기준 날짜)
+  var newWeekEl = document.getElementById("newWeek");
+  if (newWeekEl && data.nextWeek) {
+    var kstDay = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+    if (kstDay >= data.nextWeek) {
+      newWeekEl.hidden = false;
+      newWeekEl.textContent = "새 측정 주(" + data.nextWeek + ")가 시작되었습니다. 이 쪽은 " + data.week +
+        "판입니다. 새 판은 매주 월요일 08시(한국 시간)에 갱신됩니다.";
+    }
   }
 
   bind();

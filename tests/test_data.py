@@ -197,6 +197,36 @@ def test_country_table_covers_every_named_country():
     assert named == set(BY_SLUG)
 
 
+def test_season_mention_stats():
+    total = SNAP["meta"]["season_total"]
+    assert total["mentioned"] == 20 and total["total"] == 42
+    by = {q["label"]: q["season"] for q in QUESTIONS}
+    assert by["겨울 따뜻"]["mentioned"] == 6
+    assert by["역사와 문화"]["mentioned"] == 0
+    assert by["신혼여행"]["mentioned"] == 5
+    assert by["효도여행"]["mentioned"] == 2
+    for q in QUESTIONS:
+        assert q["season"]["total"] == 6
+        assert len(q["season"]["models"]) == q["season"]["mentioned"]
+
+
+def test_week_changes_facts():
+    wc = SNAP["meta"]["week_changes"]
+    assert wc["changed"] == 31 and wc["total"] == 44
+    assert wc["next_week"] == "2027-01-03"
+    assert [m["name"] for m in wc["risers"]] == ["모리셔스", "쿠바", "폴란드"]
+    assert wc["risers"][0]["prev"] == 85 and wc["risers"][0]["rank"] == 57 and wc["risers"][0]["delta"] == 28
+    for m in wc["risers"]:
+        assert BY_SLUG[m["slug"]]["genrank"]["previous_rank"] == m["prev"]
+        assert BY_SLUG[m["slug"]]["genrank"]["rank"] == m["rank"]
+
+
+def test_booking_questions_available_for_next_steps():
+    qs = SNAP["booking"]["questions"]
+    assert any("항공권" in q["text"] for q in qs)
+    assert all(q["url"].startswith("https://www.genrank.com/ko-kr/q/") for q in qs)
+
+
 # ---- 도구 함수 ----
 
 

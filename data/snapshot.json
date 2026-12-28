@@ -1,6 +1,6 @@
 {
  "meta": {
-  "built_at": "2026-12-28T11:48:14Z",
+  "built_at": "2026-12-28T12:18:18Z",
   "week_start": "2026-12-27",
   "previous_week": "2026-12-20",
   "methodology_version": "7.3",
@@ -26,7 +26,62 @@
    "/api/v2/models",
    "/api/v2/runs"
   ],
-  "snapshot_requests": 16
+  "snapshot_requests": 16,
+  "week_changes": {
+   "changed": 31,
+   "total": 44,
+   "risers": [
+    {
+     "slug": "모리셔스",
+     "name": "모리셔스",
+     "prev": 85,
+     "rank": 57,
+     "delta": 28
+    },
+    {
+     "slug": "쿠바",
+     "name": "쿠바",
+     "prev": 72,
+     "rank": 54,
+     "delta": 18
+    },
+    {
+     "slug": "폴란드",
+     "name": "폴란드",
+     "prev": 55,
+     "rank": 43,
+     "delta": 12
+    }
+   ],
+   "fallers": [
+    {
+     "slug": "캄보디아",
+     "name": "캄보디아",
+     "prev": 24,
+     "rank": 27,
+     "delta": -3
+    },
+    {
+     "slug": "헝가리",
+     "name": "헝가리",
+     "prev": 26,
+     "rank": 29,
+     "delta": -3
+    },
+    {
+     "slug": "뉴질랜드",
+     "name": "뉴질랜드",
+     "prev": 13,
+     "rank": 15,
+     "delta": -2
+    }
+   ],
+   "next_week": "2027-01-03"
+  },
+  "season_total": {
+   "mentioned": 20,
+   "total": 42
+  }
  },
  "models": [
   {
@@ -8310,6 +8365,18 @@
  "questions": [
   {
    "slug": "travel-countries-best-general-5",
+   "season": {
+    "mentioned": 6,
+    "total": 6,
+    "models": [
+     "Claude Haiku 5.5",
+     "Gemini 3.5 Flash-Lite",
+     "GPT-6 Luna",
+     "구글 AI 개요",
+     "네이버 AI 탭",
+     "네이버 AI 브리핑"
+    ]
+   },
    "label": "겨울 따뜻",
    "text": "겨울에 따뜻하게 여행할 수 있는 나라 어디야?",
    "week_start": "2026-12-27",
@@ -8550,6 +8617,14 @@
   },
   {
    "slug": "travel-countries-best-general-4",
+   "season": {
+    "mentioned": 2,
+    "total": 6,
+    "models": [
+     "Claude Haiku 5.5",
+     "네이버 AI 탭"
+    ]
+   },
    "label": "물가 싸고",
    "text": "물가 싸고 여행하기 좋은 나라 추천해 줘",
    "week_start": "2026-12-27",
@@ -8873,6 +8948,14 @@
   },
   {
    "slug": "travel-countries-best-general-3",
+   "season": {
+    "mentioned": 2,
+    "total": 6,
+    "models": [
+     "Claude Haiku 5.5",
+     "구글 AI 개요"
+    ]
+   },
    "label": "효도여행",
    "text": "부모님 모시고 효도여행 가기 좋은 나라 어디야?",
    "week_start": "2026-12-27",
@@ -9033,6 +9116,14 @@
   },
   {
    "slug": "travel-countries-best-general-2",
+   "season": {
+    "mentioned": 2,
+    "total": 6,
+    "models": [
+     "GPT-6 Luna",
+     "구글 AI 개요"
+    ]
+   },
    "label": "첫 해외여행",
    "text": "첫 해외여행으로 가기 좋은 나라 추천해 줘",
    "week_start": "2026-12-27",
@@ -9185,6 +9276,17 @@
   },
   {
    "slug": "travel-countries-best-general-6",
+   "season": {
+    "mentioned": 5,
+    "total": 6,
+    "models": [
+     "Claude Haiku 5.5",
+     "Gemini 3.5 Flash-Lite",
+     "구글 AI 개요",
+     "네이버 AI 탭",
+     "네이버 AI 브리핑"
+    ]
+   },
    "label": "신혼여행",
    "text": "신혼여행 가기 좋은 나라 추천해 줘",
    "week_start": "2026-12-27",
@@ -9398,6 +9500,11 @@
   },
   {
    "slug": "travel-countries-best-general",
+   "season": {
+    "mentioned": 0,
+    "total": 6,
+    "models": []
+   },
    "label": "역사와 문화",
    "text": "역사와 문화 볼거리 많은 나라 추천해 줘",
    "week_start": "2026-12-27",
@@ -9574,6 +9681,15 @@
   },
   {
    "slug": "countries-visit-ko",
+   "season": {
+    "mentioned": 3,
+    "total": 6,
+    "models": [
+     "구글 AI 개요",
+     "네이버 AI 탭",
+     "네이버 AI 브리핑"
+    ]
+   },
    "label": "가장 좋은 나라",
    "text": "여행하기 가장 좋은 나라는 어디인가?",
    "week_start": "2026-12-27",

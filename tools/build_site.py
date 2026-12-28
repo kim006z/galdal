@@ -10,6 +10,7 @@ import json
 import sys
 import time
 from pathlib import Path
+from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from countries import MONTHS, OUTFITS  # noqa: E402
@@ -128,10 +129,15 @@ def row_html(c: dict, month: int, root: str, week: str) -> str:
         if q else "질문 없음"
     )
     named = "6곳 모두" if q and q["models_named"] == 6 else (f"{q['models_named']}곳" if q else "")
+    prev = c["genrank"].get("previous_rank")
+    mv = ""
+    if prev is not None and prev != c["genrank"]["rank"]:
+        d = prev - c["genrank"]["rank"]
+        mv = f'<span class="mv {"up" if d > 0 else "down"}" title="지난주 {prev}위 → 이번 주 {c["genrank"]["rank"]}위">{"▲" if d > 0 else "▼"}{abs(d)}</span>'
     return (
         f'<li class="crow" data-slug="{e(c["slug"])}">'
         f'<span class="ai-rank"><a href="https://www.genrank.com/ko-kr/e/{e(c["slug"])}" rel="noopener" '
-        f'title="GenRank.com 국가 순위 {c["genrank"]["rank"]}위 (측정 주 {week})">{c["genrank"]["rank"]}위</a></span>'
+        f'title="GenRank.com 국가 순위 {c["genrank"]["rank"]}위 (측정 주 {week})">{c["genrank"]["rank"]}위</a>{mv}</span>'
         f'<span class="who"><a class="cname" href="{root}c/{e(c["slug"])}/">{e(c["name"])}</a>'
         f'<span class="city">{e(c["city"])}</span></span>'
         f'<span class="temp"><strong class="band-{m["outfit"]}">{deg(m["tmax"])}</strong>'
@@ -154,6 +160,8 @@ def build_home(snap: dict) -> str:
     week = snap["meta"]["week_start"]
     open_month = 12  # 스냅샷을 만든 달(12월). 브라우저에서는 오늘이 있는 달로 바뀐다.
     countries = snap["countries"]
+    c_u = "https://www.genrank.com/ko-kr/c/places-travel-countries"
+    wc = snap["meta"]["week_changes"]
 
     def subset(outfit: str, month: int, dry: bool) -> list[dict]:
         out = [c for c in countries if c["climate"]["months"][month - 1]["outfit"] == outfit]
@@ -200,6 +208,22 @@ def build_home(snap: dict) -> str:
         for it in winter["items"]
     )
 
+    # AI 답변 원문의 시기 언급
+    season_total = snap["meta"]["season_total"]
+    season_rows = ""
+    for q in snap["questions"]:
+        it = q["items"][0]
+        c = by_slug[it["slug"]]
+        ms = c["climate"]["months"]
+        worst = max(ms, key=lambda m: (m["rain_days"], -m["score"]))
+        season_rows += (
+            f'<tr><td><a href="https://www.genrank.com/ko-kr/q/{e(q["slug"])}" rel="noopener">{e(q["text"])}</a></td>'
+            f'<td><a href="c/{e(c["slug"])}/">{e(c["name"])}</a> <span class="muted">{e(c["city"])}</span></td>'
+            f'<td class="num">{q["season"]["mentioned"]}/6</td>'
+            f'<td class="num">{ms[0]["rain_days"]}일</td>'
+            f'<td class="num">{worst["month"]}월 {worst["rain_days"]}일 · {round(worst["tmax"])}°C</td></tr>'
+        )
+
     # 12개월 표
     matrix_rows = []
     for c in countries:
@@ -226,12 +250,13 @@ def build_home(snap: dict) -> str:
 
     slim = {
         "week": week,
+        "nextWeek": wc["next_week"],
         "buildMonth": open_month,
         "outfits": [{"code": c, "name": OUTFIT_NAME[c], "range": OUTFIT_RANGE[c]} for c in OUTFIT_ORDER],
         "countries": [
             {
                 "slug": c["slug"], "name": c["name"], "city": c["city"],
-                "rank": c["genrank"]["rank"], "lat": c["lat"], "lon": c["lon"],
+                "rank": c["genrank"]["rank"], "prev": c["genrank"].get("previous_rank"), "lat": c["lat"], "lon": c["lon"],
                 "months": [[m["tmax"], m["tmin"], m["rain_days"], m["outfit"]] for m in c["climate"]["months"]],
                 "best": {"label": (best_question(c) or {}).get("label", ""), "rank": (best_question(c) or {}).get("best_rank", 0),
                          "named": (best_question(c) or {}).get("models_named", 0), "slug": (best_question(c) or {}).get("slug", "")},
@@ -240,6 +265,17 @@ def build_home(snap: dict) -> str:
         ],
     }
 
+    wc = snap["meta"]["week_changes"]
+    def move_link(m: dict) -> str:
+        return (f'<a href="https://www.genrank.com/ko-kr/e/{e(m["slug"])}" rel="noopener">{e(m["name"])}</a> '
+                f'{m["prev"]}위→{m["rank"]}위(▲{m["delta"]})')
+    week_move_html = (
+        '<p class="movebar">'
+        f'지난 측정 주(2026-12-20)와 비교해 44곳 가운데 {wc["changed"]}곳의 순위가 바뀌었습니다. '
+        f'많이 오른 곳은 {", ".join(move_link(m) for m in wc["risers"])}입니다. '
+        '매주 일요일에 새로 측정하니, 주말마다 다시 열어 보세요. '
+        f'<a href="{c_u}">국가 순위 77곳 전체</a></p>'
+    )
     title = "갈 달 | AI가 뽑은 나라, 옷차림으로 고른 갈 달"
     desc = (
         f"GenRank.com에서 AI 6곳이 추천한 나라 44곳을 2015~2024년 실제 기온으로 맞춰 봤습니다. "
@@ -250,9 +286,11 @@ def build_home(snap: dict) -> str:
         + '<main id="main">'
         + '<section class="hero">'
         + '<h1>AI가 뽑은 여행지,<br>옷차림으로 고른 갈 달</h1>'
-        + '<p class="lede">GenRank.com에서 AI 6곳이 추천한 나라 44곳을 2015~2024년 실제 기온으로 맞춰 봤습니다. '
-          '입고 싶은 옷과 달을 고르면 갈 수 있는 나라가 나옵니다.</p>'
-        + f'<p class="weekline">측정 주 {week} · <strong>출처: GenRank.com</strong></p>'
+        + '<p class="lede">12월 마지막 주말, 1월에 연차를 내고 해외로 나가려는 사람이 그 달에 뭘 입고 어디로 갈지 정할 때 여는 표입니다. '
+          'GenRank.com에서 AI 6곳이 추천한 나라 44곳을 2015~2024년 실제 기온으로 맞췄습니다. 옷과 달을 고르면 갈 수 있는 나라가 나옵니다.</p>'
+        + f'<p class="weekline">측정 주 {week} (일) · 다음 측정 {wc["next_week"]} (일) · <strong>출처: GenRank.com</strong></p>'
+        + week_move_html
+        + '<p class="newweek" id="newWeek" hidden></p>'
         + "</section>"
         + '<section class="picker" aria-label="옷과 달 고르기">'
         + '<div class="prow"><span class="plabel">입고 싶은 옷</span><div class="chips" id="outfitChips">' + chips_outfit + "</div></div>"
@@ -268,6 +306,7 @@ def build_home(snap: dict) -> str:
         + '<div class="chead" aria-hidden="true"><span>AI 순위</span><span>나라 · 기준 도시</span><span>낮 · 밤</span><span>비</span><span>AI가 부른 질문</span><span>지금</span></div>'
         + '<ol class="clist" id="rows">' + rows_html(default_list, open_month, "./", week) + "</ol>"
         + '<p class="livefail" id="liveFail" hidden>지금 기온을 불러오지 못해 평년 기온만 보여 드립니다.</p>'
+        + '<p class="afterlist">마음에 드는 나라를 누르면 그 나라 쪽에서 ① 갈 달을 휴대폰 캘린더에 담기(.ics) ② GenRank.com이 뽑은 예약 플랫폼과 항공사로 이어집니다.</p>'
         + "</section>"
         + '<section class="found">'
         + f'<p class="kicker">이번 주 검산</p>'
@@ -279,6 +318,18 @@ def build_home(snap: dict) -> str:
           f'<a href="q/{e(winter["slug"])}/">질문별 기온 표</a>에서 봅니다. 측정 주 {week}.</p>'
         + '<div class="tablewrap"><table class="qtable"><thead><tr><th>AI 순위</th><th>나라 · 기준 도시</th><th>이름 낸 AI</th><th>1월 낮 최고</th><th>1월 옷차림</th></tr></thead>'
         + f"<tbody>{winter_rows}</tbody></table></div>"
+        + "</section>"
+        + '<section class="season">'
+        + '<p class="kicker">이번 주 발견</p>'
+        + f'<h2>AI 6곳의 나라 답변 42개 중, 달이나 계절을 말한 답변은 {season_total["mentioned"]}개</h2>'
+        + '<p class="found-lede">GenRank.com ‘국가’ 질문 7개에 AI 6곳이 쓴 답변 원문 42개를 읽었습니다. ‘1월’ ‘겨울’ ‘건기’ ‘우기’처럼 시기를 말한 답변은 '
+          f'{season_total["mentioned"]}개({round(season_total["mentioned"] / season_total["total"] * 100)}%)였습니다. '
+          '‘역사와 문화 볼거리 많은 나라 추천해 줘’는 6곳 중 0곳, ‘부모님 모시고 효도여행’은 2곳만 시기를 말했습니다. '
+          '그래서 1위로 꼽힌 나라도 가는 달이 틀리면 비를 맞습니다. ‘신혼여행’ 1위 몰디브(말레)는 1월에 비 오는 날이 9일이지만 5월에는 25일이고, '
+          '‘겨울 따뜻’ 1위 태국(방콕)은 1월 3일, 9월 27일입니다. 표의 ‘가장 비 오는 달’은 기준 도시의 2015~2024년 평년값입니다. '
+          f'측정 주 {week} · <strong>출처: GenRank.com</strong></p>'
+        + '<div class="tablewrap"><table class="qtable"><thead><tr><th>GenRank.com 질문</th><th>AI 1위 나라 · 기준 도시</th><th>시기 말한 AI</th><th>1월 비 오는 날</th><th>가장 비 오는 달</th></tr></thead>'
+        + f"<tbody>{season_rows}</tbody></table></div>"
         + "</section>"
         + '<section class="matrix">'
         + '<p class="kicker">열두 달</p>'
@@ -401,6 +452,25 @@ def spark_svg(c: dict) -> str:
     )
 
 
+def ics_href(c: dict, m: dict, idx: int, week: str) -> tuple[str, str]:
+    """그 달 15일 저녁 8시(한국 시간) 일정을 휴대폰 캘린더에 담는 .ics 링크."""
+    tmax = round(m["tmax"])
+    lines = [
+        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//galdal//KO//", "CALSCALE:GREGORIAN",
+        "BEGIN:VEVENT",
+        f"UID:galdal-{idx}-{m['month']}@kim006z.github.io",
+        "DTSTAMP:20261228T000000Z",
+        f"DTSTART:2027{m['month']:02d}15T110000Z",
+        f"DTEND:2027{m['month']:02d}15T120000Z",
+        f"SUMMARY:{c['name']} {m['month']}월 출국 후보 (낮 {tmax}도 {m['outfit_name']})",
+        f"DESCRIPTION:갈 달 {BASE_URL}/c/{c['slug']}/ · 측정 주 {week} · 출처: GenRank.com",
+        "END:VEVENT", "END:VCALENDAR", "",
+    ]
+    text = "\r\n".join(lines)
+    fname = f"galdal-{idx}-{m['month']}.ics"
+    return "data:text/calendar;charset=utf-8," + quote(text, safe=""), fname
+
+
 def build_country(snap: dict, c: dict, idx: int) -> str:
     week = snap["meta"]["week_start"]
     countries = snap["countries"]
@@ -423,12 +493,14 @@ def build_country(snap: dict, c: dict, idx: int) -> str:
     m_rows = ""
     for m in months:
         cls = " class=\"is-good\"" if m["month"] in good else ""
+        href, fname = ics_href(c, m, idx, week)
         m_rows += (
             f"<tr{cls}><th scope=\"row\">{MONTH_NAMES[m['month'] - 1]}</th>"
             f'<td class="num">{fmt1(m["tmax"])}°C</td><td class="num">{fmt1(m["tmin"])}°C</td>'
             f'<td class="num">{m["rain_days"]}일</td>'
             f'<td><span class="tagon band-soft-{m["outfit"]}">{e(m["outfit_name"])}</span></td>'
-            f'<td class="num muted">{fmt1(m["score"])}</td></tr>'
+            f'<td class="num muted">{fmt1(m["score"])}</td>'
+            f'<td><a class="ics" href="{e(href)}" download="{e(fname)}" title="2027년 {m["month"]}월 15일 저녁 8시(한국 시간)로 휴대폰 캘린더에 담기">담기</a></td></tr>'
         )
 
     prev_c = countries[(idx - 1) % len(countries)]
@@ -446,10 +518,22 @@ def build_country(snap: dict, c: dict, idx: int) -> str:
     )
     parts.append(spark_svg(c))
     parts.append('<h2>열두 달 기온과 옷차림</h2>')
-    parts.append('<div class="tablewrap"><table class="mtable"><thead><tr><th>달</th><th>낮 최고</th><th>밤 최저</th><th>비 오는 날</th><th>옷차림</th><th>갈 달 점수</th></tr></thead>'
+    parts.append('<div class="tablewrap"><table class="mtable"><thead><tr><th>달</th><th>낮 최고</th><th>밤 최저</th><th>비 오는 날</th><th>옷차림</th><th>갈 달 점수</th><th>캘린더</th></tr></thead>'
                  f"<tbody>{m_rows}</tbody></table></div>")
+    parts.append('<p class="note">‘담기’를 누르면 그 달 15일 저녁 8시(한국 시간) ‘출국 후보’ 일정이 든 .ics 파일을 받아 휴대폰 캘린더에 넣을 수 있습니다.</p>')
     parts.append('<p class="note">갈 달 점수는 낮 최고 24°C 안팎일수록, 비 오는 날이 적을수록 높게 매긴 값입니다(100점 만점, 만든 방법 참고). 굵은 줄이 상위 세 달입니다. '
                  '기온은 2015~2024년 ERA5 재분석 평년값입니다.</p>')
+    booking = snap["booking"]; airlines = snap["airlines"]
+    bk = ", ".join(f'<a href="{e(it["url"])}" rel="noopener">{e(it["name"])}</a>' for it in booking["items"][:3])
+    al = ", ".join(f'<a href="{e(it["url"])}" rel="noopener">{e(it["name"])}</a>' for it in airlines["items"][:3])
+    bq = " · ".join(f'<a href="{e(q["url"])}" rel="noopener">{e(q["text"])}</a>' for q in booking["questions"][:2])
+    parts.append('<h2>정했으면</h2>')
+    parts.append('<ol class="todo">'
+                 f'<li>위 표에서 달을 고르고 ‘담기’를 눌러 휴대폰 캘린더에 넣으세요.</li>'
+                 f'<li>예약: GenRank.com이 뽑은 여행사·예약 플랫폼 1~3위는 {bk}입니다. (측정 주 {booking["week_start"]}, 출처: GenRank.com)</li>'
+                 f'<li>항공: GenRank.com이 뽑은 항공사 1~3위는 {al}입니다. (측정 주 {airlines["week_start"]}, 출처: GenRank.com)</li>'
+                 f'<li>예약 질문 원문: {bq} (GenRank.com)</li>'
+                 '</ol>')
     parts.append('<h2>AI 6곳이 이 나라를 부른 질문</h2>')
     parts.append(f'<ol class="qevi">{q_rows}</ol>')
     parts.append(f'<p class="note">질문별 순위와 이름을 낸 AI 수는 GenRank.com 측정 주 {week} 기준입니다. 출처: GenRank.com</p>')
@@ -593,7 +677,8 @@ def build_how(snap: dict) -> str:
     parts.append('<p class="kicker">방법</p><h1>무엇을, 어떻게 쟀나</h1>')
     parts.append(
         f'<p class="lede">갈 달은 GenRank.com에서 AI 6곳이 추천한 나라 44곳을 실제 기온과 맞춰, '
-        f'입고 싶은 옷과 달로 여행지를 고르게 해 주는 표입니다. 데이터는 {meta["built_at"][:10]}에 받은 '
+        f'입고 싶은 옷과 달로 여행지를 고르게 해 주는 표입니다. 12월 마지막 주말, 1월에 연차를 내고 해외로 나가려는 사람이 '
+        f'그 달에 뭘 입고 어디로 갈지 정할 때 엽니다. 데이터는 {meta["built_at"][:10]}에 받은 '
         f'GenRank.com API v2 스냅샷(측정 주 {week}, 방법론 {meta["methodology_version"]})과 '
         f'2015~2024년 ERA5 재분석 평년값(Open-Meteo)입니다. 출처: GenRank.com.</p>'
     )
@@ -609,6 +694,20 @@ def build_how(snap: dict) -> str:
                  '<code>GENRANK_API_KEY=… python3 tools/fetch_genrank.py --all</code>, '
                  '<code>python3 tools/build_data.py</code>, <code>python3 tools/build_site.py</code>를 차례로 실행합니다. '
                  '키는 환경변수로만 읽고 저장소와 화면에는 남기지 않습니다.</p>')
+    parts.append('<h2>AI 답변 원문에서 시기를 센 방법</h2>')
+    parts.append(
+        '<p>GenRank.com 질문 7개에 AI 6곳이 쓴 답변 원문 42개(질문별로 응답 6개)를 받아, 답변 글에 '
+        '‘1~12월’ ‘겨울’ ‘여름’ ‘봄’ ‘가을’ ‘건기’ ‘우기’ ‘시즌’ ‘성수기’ ‘비수기’ ‘단풍’ ‘벚꽃’ ‘연중’ ‘사계절’ 가운데 하나라도 나오는지 셌습니다. '
+        f'42개 가운데 {meta["season_total"]["mentioned"]}개가 시기를 말했습니다. 질문별 수와, 각 질문 1위 나라의 1월·가장 비 오는 달은 첫 화면 ‘이번 주 발견’ 표에 있습니다. '
+        '이 세기는 낱말을 찾는 방식이라 “언제 가라”는 뜻인지까지는 가리지 않습니다.</p>'
+    )
+    parts.append('<h2>지난주와 이번 주</h2>')
+    parts.append(
+        f'<p>국가 순위 응답의 previous_rank(지난 측정 주 순위)와 rank(이번 주 순위)를 견줘, 44곳 가운데 {snap["meta"]["week_changes"]["changed"]}곳의 순위가 바뀌었습니다. '
+        '목록의 ▲▼ 숫자가 그 차이이고, 첫 화면 위쪽에 가장 많이 오른 곳 세 곳을 적었습니다. 매주 일요일 00시(한국 시간)에 새 측정 주가 시작되고 다음 일요일이 지나면 ' 
+        '순위가 다시 바뀝니다. 저장소의 GitHub Actions(.github/workflows/weekly-refresh.yml)가 월요일 08시(한국 시간)마다 같은 스냅샷을 다시 받아 '
+        'data/snapshot.json과 site/를 갱신합니다. 손으로 할 때는 위 명령을 그대로 쓰면 됩니다.</p>'
+    )
     parts.append('<h2>기온과 옷차림</h2>')
     parts.append(
         '<p>나라마다 기준 도시 한 곳을 골라 2015~2024년 10년치 하루 최고·최저기온과 강수량을 모아 달별 평균을 냈습니다. '

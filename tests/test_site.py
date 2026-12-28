@@ -140,7 +140,7 @@ def test_internal_links_resolve(path):
     html = path.read_text(encoding="utf-8")
     base_dir = path.parent
     for href in re.findall(r'href="([^"]+)"', html):
-        if href.startswith(("http://", "https://", "mailto:", "#")):
+        if href.startswith(("http://", "https://", "mailto:", "#", "data:")):
             continue
         target = href.split("#")[0].split("?")[0]
         if not target:
@@ -316,6 +316,37 @@ def test_404_page_has_home_link():
     html = (SITE / "404.html").read_text(encoding="utf-8")
     assert 'href="./"' in html
     assert "출처: GenRank.com" in html
+
+
+def test_country_page_has_ics_calendar_links():
+    from urllib.parse import unquote as _unquote
+    html = (SITE / "c/태국/index.html").read_text(encoding="utf-8")
+    links = re.findall(r'href="(data:text/calendar;charset=utf-8,[^"]+)"', html)
+    assert len(links) == 12
+    first = _unquote(links[0].split(",", 1)[1])
+    assert "BEGIN:VCALENDAR" in first and "END:VCALENDAR" in first
+    assert "DTSTART:20270115T110000Z" in first
+    assert "SUMMARY:태국 1월 출국 후보" in first
+    assert "출처: GenRank.com" in first
+    assert "DTSTART:20271215T110000Z" in _unquote(links[11].split(",", 1)[1])
+
+
+def test_country_page_has_next_steps():
+    html = (SITE / "c/태국/index.html").read_text(encoding="utf-8")
+    assert "<h2>정했으면</h2>" in html
+    assert "여기어때" in html and "Singapore Airlines" in html
+    assert "https://www.genrank.com/ko-kr/e/여기어때" in html
+    assert "항공권 싸게 살 수 있는 사이트" in html
+
+
+def test_home_has_season_discovery_and_week_moves():
+    html = (SITE / "index.html").read_text(encoding="utf-8")
+    assert "달이나 계절을 말한 답변은 20개" in html
+    assert "‘역사와 문화 볼거리 많은 나라 추천해 줘’는 6곳 중 0곳" in html
+    assert "44곳 가운데 31곳의 순위가 바뀌었습니다" in html
+    assert "모리셔스</a> 85위→57위(▲28)" in html
+    assert "다음 측정 2027-01-03" in html
+    assert "12월 마지막 주말, 1월에 연차를 내고 해외로 나가려는 사람" in html
 
 
 def test_pagination_links_point_to_neighbours():

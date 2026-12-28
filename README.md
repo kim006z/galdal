@@ -34,7 +34,7 @@ API 키는 환경변수 `GENRANK_API_KEY`로만 읽고 저장소·화면·배포
 ## 새 측정 주가 나오면
 
 ```bash
-export GENRANK_API_KEY=grk_...            # 볼트의 키. 저장소에 적지 않는다
+export GENRANK_API_KEY='볼트에 저장된 GENRANK_API_KEY'   # 값은 저장소에 적지 않는다
 python3 tools/fetch_genrank.py --all      # GenRank.com API v2 스냅샷 받기 (분당 30건 제한을 지켜 천천히 부름)
 python3 tools/fetch_climate.py            # 기후 평년값 (처음 한 번만. 이미 받은 파일은 건너뜀)
 python3 tools/build_data.py               # data/snapshot.json 만들기

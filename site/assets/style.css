@@ -224,6 +224,7 @@ table { border-collapse: collapse; font-size: 0.92rem; }
   vertical-align: baseline;
 }
 .qtable thead th, .mtable thead th, .ctable thead th, .monthtable thead th {
+  padding-right: 20px;
   font-size: 0.78rem;
   font-weight: 400;
   color: var(--muted);

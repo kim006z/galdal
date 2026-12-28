@@ -1,0 +1,6 @@
+__pycache__/
+.pytest_cache/
+tools/raw/genrank/
+media/screens/
+media/raw/
+*.pyc

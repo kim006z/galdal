@@ -1,0 +1,326 @@
+"""site/ 정적 산출물의 쪽 구조, 검색 노출 표시, 링크와 귀속 표시를 검사한다."""
+from __future__ import annotations
+
+import json
+import os
+import re
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import quote, unquote, urlparse
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+SITE = ROOT / "site"
+SNAP = json.loads((ROOT / "data" / "snapshot.json").read_text(encoding="utf-8"))
+BASE = "https://kim006z.github.io/galdal"
+WEEK = "2026-12-27"
+COUNTRIES = SNAP["countries"]
+QUESTIONS = SNAP["questions"]
+
+PAGES = sorted(SITE.rglob("index.html"))
+EXTRA_HTML = [SITE / "404.html"]
+
+
+class PageParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.tags: list[tuple[str, dict]] = []
+        self.title = ""
+        self.h1 = 0
+        self._in_title = False
+
+    def handle_starttag(self, tag, attrs):
+        self.tags.append((tag, dict(attrs)))
+        if tag == "title":
+            self._in_title = True
+        if tag == "h1":
+            self.h1 += 1
+
+    def handle_endtag(self, tag):
+        if tag == "title":
+            self._in_title = False
+
+    def handle_data(self, data):
+        if self._in_title:
+            self.title += data
+
+
+def parse(path: Path) -> PageParser:
+    p = PageParser()
+    p.feed(path.read_text(encoding="utf-8"))
+    return p
+
+
+def meta(p: PageParser, key: str) -> str | None:
+    for tag, attrs in p.tags:
+        if tag == "meta" and (attrs.get("name") == key or attrs.get("property") == key):
+            return attrs.get("content")
+    return None
+
+
+def rel_url(path: Path) -> str:
+    rel = path.relative_to(SITE).as_posix()
+    if rel == "index.html":
+        return "/"
+    if rel.endswith("/index.html"):
+        return "/" + rel[: -len("index.html")]
+    return "/" + rel
+
+
+EXPECTED_ROUTES = (
+    ["/"]
+    + [f"/m/{i}/" for i in range(1, 13)]
+    + [f"/c/{c['slug']}/" for c in COUNTRIES]
+    + [f"/q/{q['slug']}/" for q in QUESTIONS]
+    + ["/m/", "/c/", "/q/", "/how/"]
+)
+
+
+def test_page_count_and_routes():
+    routes = {rel_url(p) for p in PAGES}
+    assert len(PAGES) == 68
+    assert set(EXPECTED_ROUTES) == routes
+
+
+@pytest.mark.parametrize("asset", [
+    "assets/style.css", "assets/app.js", "assets/live.js", "assets/favicon.svg",
+    "assets/fonts/galdal-sans.woff2", "assets/fonts/galdal-serif.woff2",
+    "robots.txt", "sitemap.xml", ".nojekyll", "data/snapshot.json",
+    "assets/og/home.png", "assets/og/how.png", "assets/og/m1.png",
+    "assets/og/q-travel-countries-best-general-5.png",
+])
+def test_required_assets_exist(asset):
+    p = SITE / asset
+    assert p.exists() and p.stat().st_size > 0
+
+
+def test_og_images_for_every_page():
+    assert (SITE / "assets/og/home.png").exists()
+    for i in range(1, 13):
+        assert (SITE / f"assets/og/m{i}.png").exists()
+    for c in COUNTRIES:
+        assert (SITE / f"assets/og/c-{c['slug']}.png").exists()
+    for q in QUESTIONS:
+        assert (SITE / f"assets/og/q-{q['slug']}.png").exists()
+    assert len(list((SITE / "assets/og").glob("*.png"))) == 65
+
+
+@pytest.mark.parametrize("path", PAGES, ids=rel_url)
+def test_every_page_has_seo_head(path):
+    html = path.read_text(encoding="utf-8")
+    p = parse(path)
+    assert html.startswith("<!doctype html>") or html.startswith("<!DOCTYPE html>")
+    assert 'lang="ko"' in html
+    assert 'name="viewport"' in html
+    assert p.title.strip(), "title"
+    assert len(p.title) <= 80
+    desc = meta(p, "description")
+    assert desc and 40 <= len(desc) <= 220
+    canonical = next((a.get("href") for t, a in p.tags if t == "link" and a.get("rel") == "canonical"), None)
+    assert canonical == BASE + rel_url(path), canonical
+    assert meta(p, "og:title") and meta(p, "og:description")
+    og_image = meta(p, "og:image")
+    assert og_image and og_image.startswith(BASE + "/assets/og/")
+    assert (SITE / unquote(og_image[len(BASE) + 1:])).exists(), og_image
+    assert meta(p, "og:url") == canonical
+    assert p.h1 == 1
+
+
+@pytest.mark.parametrize("path", PAGES + EXTRA_HTML, ids=lambda p: rel_url(p) if p in PAGES else "404")
+def test_every_page_shows_attribution_and_week(path):
+    html = path.read_text(encoding="utf-8")
+    assert "출처: GenRank.com" in html
+    assert WEEK in html
+    assert "noindex" not in html.lower()
+
+
+@pytest.mark.parametrize("path", PAGES, ids=rel_url)
+def test_internal_links_resolve(path):
+    html = path.read_text(encoding="utf-8")
+    base_dir = path.parent
+    for href in re.findall(r'href="([^"]+)"', html):
+        if href.startswith(("http://", "https://", "mailto:", "#")):
+            continue
+        target = href.split("#")[0].split("?")[0]
+        if not target:
+            continue
+        resolved = (base_dir / unquote(target)).resolve()
+        if target.endswith("/"):
+            resolved = resolved / "index.html"
+        assert resolved.exists(), f"{rel_url(path)} -> {href}"
+        assert str(resolved).startswith(str(SITE.resolve()))
+
+
+def test_no_em_dash_or_ai_symbols_in_copy():
+    for path in PAGES + EXTRA_HTML:
+        text = re.sub(r"<script.*?</script>", " ", path.read_text(encoding="utf-8"), flags=re.S)
+        text = re.sub(r"<[^>]+>", " ", text)
+        for bad in ("—", "■", "•", "✅", "🚀", "✨"):
+            assert bad not in text, f"{rel_url(path)} has {bad}"
+
+
+def test_css_avoids_generic_ai_design():
+    css = (SITE / "assets/style.css").read_text(encoding="utf-8")
+    assert "gradient" not in css
+    assert "backdrop-filter" not in css
+    assert "box-shadow" not in css
+    assert "@font-face" in css and "galdal-serif.woff2" in css
+    assert "http" not in css  # 외부 글꼴·이미지 요청 없음
+
+
+def test_sitemap_lists_every_page():
+    sm = (SITE / "sitemap.xml").read_text(encoding="utf-8")
+    locs = set(re.findall(r"<loc>([^<]+)</loc>", sm))
+    assert len(locs) == 68
+    for route in EXPECTED_ROUTES:
+        assert BASE + quote(route) in locs, route
+
+
+def test_robots_allows_crawling():
+    robots = (SITE / "robots.txt").read_text(encoding="utf-8")
+    assert "Allow: /" in robots
+    assert "Disallow" not in robots
+    assert f"{BASE}/sitemap.xml" in robots
+
+
+def test_home_embeds_app_data():
+    html = (SITE / "index.html").read_text(encoding="utf-8")
+    m = re.search(r'<script type="application/json" id="appData">(.*?)</script>', html, flags=re.S)
+    assert m
+    data = json.loads(m.group(1).replace("<\\/", "</"))
+    assert len(data["countries"]) == 44
+    assert data["week"] == WEEK
+    assert [o["code"] for o in data["outfits"]] == ["tee", "long", "jacket", "coat", "padded"]
+    c0 = data["countries"][0]
+    assert len(c0["months"]) == 12
+    assert {"slug", "name", "city", "rank", "lat", "lon", "best"} <= set(c0)
+
+
+def test_home_default_list_is_static_html():
+    html = (SITE / "index.html").read_text(encoding="utf-8")
+    rows = re.findall(r'<li class="crow"', html)
+    assert len(rows) == 17  # 12월 반팔
+    assert "12월 · 반팔 17곳" in html
+    assert "비 오는 날 10일 이하만 보면 8곳" in html
+
+
+def test_home_shows_found_fact():
+    html = (SITE / "index.html").read_text(encoding="utf-8")
+    assert "AI가 “겨울에 따뜻하게 여행할 수 있는 나라”로 꼽은 14곳" in html
+    assert "반팔이 맞는 곳은 11곳" in html
+    assert "대만(타이베이 19.2°C" in html
+    assert "일본(오키나와 나하 19.4°C" in html
+
+
+def test_home_links_genrank_entities_and_questions():
+    html = (SITE / "index.html").read_text(encoding="utf-8")
+    assert "https://www.genrank.com/ko-kr/e/태국" in html
+    assert "https://www.genrank.com/ko-kr/q/travel-countries-best-general-5" in html
+    assert "https://www.genrank.com/ko-kr/c/places-travel-countries" in html or "genrank.com" in html
+
+
+@pytest.mark.parametrize("c", COUNTRIES, ids=lambda c: c["slug"])
+def test_country_page_content(c):
+    path = SITE / "c" / c["slug"] / "index.html"
+    html = path.read_text(encoding="utf-8")
+    assert f"<h1>{c['name']}, 기온으로 고른 갈 달은" in html
+    assert c["city"] in html
+    assert f"https://www.genrank.com/ko-kr/e/{c['slug']}" in html
+    assert f">{c['genrank']['rank']}위" in html or f"국가 순위 {c['genrank']['rank']}위" in html
+    assert html.count("<svg") == 1
+    assert html.count('<tr class') >= 0 and html.count("<th scope=\"row\">") == 12
+    for q in c["questions"]:
+        assert f"https://www.genrank.com/ko-kr/q/{q['slug']}" in html
+    assert 'id="liveData"' in html
+
+
+def test_month_pages_list_all_countries():
+    for i in range(1, 13):
+        html = (SITE / "m" / str(i) / "index.html").read_text(encoding="utf-8")
+        assert len(re.findall(r'<li class="crow"', html)) == 44
+        for c in COUNTRIES:
+            assert f'href="../../c/{c["slug"]}/"' in html
+        assert WEEK in html
+
+
+def test_january_month_page_fact():
+    html = (SITE / "m/1/index.html").read_text(encoding="utf-8")
+    assert "24°C를 넘는 AI 추천 나라는 17곳입니다" in html
+    assert "10일 이하인 곳은 8곳입니다" in html
+    assert "가장 따뜻한 곳은 베트남 호찌민 32.1°C" in html
+    assert "가장 추운 곳은 폴란드 바르샤바 1.9°C" in html
+
+
+def test_question_pages_have_items_and_genrank_link():
+    for q in QUESTIONS:
+        html = (SITE / "q" / q["slug"] / "index.html").read_text(encoding="utf-8")
+        assert q["text"] in html
+        assert f"https://www.genrank.com/ko-kr/q/{q['slug']}" in html
+        assert len(re.findall(r"<tr><td", html)) == q["n_countries"]
+        assert "이름이 나온 나라는" in html
+
+
+def test_question_table_uses_distinct_naver_labels():
+    html = (SITE / "q/travel-countries-best-general-5/index.html").read_text(encoding="utf-8")
+    assert "네이버 브리핑" in html
+    assert "네이버 AI 탭" in html
+
+
+def test_how_page_explains_method_and_limits():
+    html = (SITE / "how/index.html").read_text(encoding="utf-8")
+    assert "한계" in html
+    assert "ERA5" in html and "Open-Meteo" in html
+    assert "measures" not in html
+    for p in SNAP["meta"]["api_paths"]:
+        assert p in html
+    assert "Claude" in html and "Pickle" in html  # AI 도구 명시
+
+
+def test_lists_pages():
+    m = (SITE / "m/index.html").read_text(encoding="utf-8")
+    assert m.count("<th scope=\"row\">") == 12
+    c = (SITE / "c/index.html").read_text(encoding="utf-8")
+    assert c.count("<tr><td") == 44
+    q = (SITE / "q/index.html").read_text(encoding="utf-8")
+    assert q.count('class="qrow"') == 7
+
+
+def test_no_api_key_or_secret_in_site():
+    key = os.environ.get("GENRANK_API_KEY", "")
+    for path in list(SITE.rglob("*")):
+        if path.is_file() and path.suffix in (".html", ".js", ".css", ".json", ".svg", ".xml", ".txt"):
+            text = path.read_text(encoding="utf-8", errors="ignore")
+            assert "grk_" not in text, path
+            if key:
+                assert key not in text, path
+
+
+def test_no_api_key_in_repo_files_visited():
+    key = os.environ.get("GENRANK_API_KEY", "")
+    for path in [ROOT / "data" / "snapshot.json", ROOT / "README.md"]:
+        if path.exists():
+            text = path.read_text(encoding="utf-8")
+            assert "grk_" not in text
+            if key:
+                assert key not in text
+
+
+def test_snapshot_copy_equals_source():
+    a = (SITE / "data/snapshot.json").read_text(encoding="utf-8")
+    b = (ROOT / "data/snapshot.json").read_text(encoding="utf-8")
+    assert a == b
+
+
+def test_404_page_has_home_link():
+    html = (SITE / "404.html").read_text(encoding="utf-8")
+    assert 'href="./"' in html
+    assert "출처: GenRank.com" in html
+
+
+def test_pagination_links_point_to_neighbours():
+    html = (SITE / "c/태국/index.html").read_text(encoding="utf-8")
+    assert 'href="../베트남/"' in html
+    assert 'href="../이탈리아/"' in html
+    m1 = (SITE / "m/1/index.html").read_text(encoding="utf-8")
+    assert 'href="../12/"' in m1 and 'href="../2/"' in m1

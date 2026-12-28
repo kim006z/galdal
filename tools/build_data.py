@@ -1,0 +1,260 @@
+#!/usr/bin/env python3
+"""GenRank.com 스냅샷(tools/raw/genrank)과 기후 평년(tools/raw/climate)을 합쳐
+data/snapshot.json 하나로 만든다.
+
+실행: python3 tools/build_data.py
+"""
+from __future__ import annotations
+
+import json
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from countries import COUNTRIES, MONTHS, OUTFITS, outfit_for, round_half  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+RAW = ROOT / "tools" / "raw" / "genrank"
+CLIMATE = ROOT / "tools" / "raw" / "climate"
+OUT = ROOT / "data" / "snapshot.json"
+
+GENRANK = "https://www.genrank.com"
+KO = GENRANK + "/ko-kr"
+
+MODEL_LABELS = {
+    "openai/gpt-6-luna": "GPT-6 Luna",
+    "serpapi/naver-ai-overview": "네이버 AI 브리핑",
+    "anthropic/claude-haiku-5.5": "Claude Haiku 5.5",
+    "google/gemini-3.5-flash-lite": "Gemini 3.5 Flash-Lite",
+    "serpapi/google-ai-overview": "구글 AI 개요",
+    "serpapi/naver-ai-mode": "네이버 AI 탭",
+}
+
+QUESTION_LABELS = {
+    "travel-countries-best-general-5": "겨울 따뜻",
+    "travel-countries-best-general-4": "물가 싸고",
+    "travel-countries-best-general-3": "효도여행",
+    "travel-countries-best-general-2": "첫 해외여행",
+    "travel-countries-best-general-6": "신혼여행",
+    "travel-countries-best-general": "역사와 문화",
+    "countries-visit-ko": "가장 좋은 나라",
+}
+QUESTION_ORDER = [
+    "travel-countries-best-general-5",
+    "travel-countries-best-general-4",
+    "travel-countries-best-general-3",
+    "travel-countries-best-general-2",
+    "travel-countries-best-general-6",
+    "travel-countries-best-general",
+    "countries-visit-ko",
+]
+
+MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+
+
+def load(name: str) -> dict:
+    return json.loads((RAW / f"{name}.json").read_text(encoding="utf-8"))
+
+
+def month_rain_days(frac: float, month: int) -> int:
+    return round_half(frac * MONTH_DAYS[month - 1])
+
+
+def comfort_score(tmax: float, rain_days: int) -> float:
+    """여행하기 좋은 달 점수. 낮 최고 24°C 안팎일수록, 비 오는 날이 적을수록 높다."""
+    temp_pen = abs(tmax - 24.0) * 1.6
+    if tmax < 8 or tmax > 36:
+        temp_pen += 20
+    rain_pen = max(0, rain_days - 4) * 1.9
+    return round(100 - temp_pen - rain_pen, 1)
+
+
+def main() -> int:
+    models = load("models")
+    runs = load("runs")
+    ranks_countries = load("rankings_countries")
+    cat_countries = load("category_countries")
+    questions_countries = load("questions_countries")
+    ranks_booking = load("rankings_booking")
+    ranks_airlines = load("rankings_airlines")
+    questions_booking = load("questions_booking")
+    manifest = json.loads((RAW / "manifest.json").read_text(encoding="utf-8"))
+
+    week_start = ranks_countries["week_start"]
+    prev_week = ranks_countries["previous_week"]
+    latest_run = next((r for r in runs["runs"] if r["scope"] == "national" and r["status"] == "completed"), None)
+
+    # 국가 이름·slug·식별자
+    rank_by_slug = {r["slug"]: r for r in ranks_countries["rankings"]}
+    display = {c[2]: c[1] for c in COUNTRIES}
+    city_of = {c[2]: c for c in COUNTRIES}
+
+    # 질문별 답변 요약
+    questions = []
+    country_questions: dict[str, list[dict]] = {c[2]: [] for c in COUNTRIES}
+    for slug in QUESTION_ORDER:
+        q = load(f"q_{slug}")
+        text = q["question"]["text"]
+        q_week = q.get("week_start")
+        models_order = [m["model_id"] for m in q.get("models", [])] or list(MODEL_LABELS)
+        per_entity: dict[str, dict] = {}
+        for resp in q["responses"]:
+            mid = resp["model_id"]
+            for ent in resp.get("entities", []):
+                key = ent["slug"]
+                if key not in per_entity:
+                    per_entity[key] = {
+                        "slug": key, "id": ent["id"], "genrank_name": ent["name"],
+                        "best_rank": ent["rank"], "models_named": 0, "per_model": {},
+                    }
+                row = per_entity[key]
+                row["best_rank"] = min(row["best_rank"], ent["rank"])
+                row["models_named"] += 1
+                row["per_model"][mid] = min(row.get("per_model", {}).get(mid, 99), ent["rank"])
+        items = []
+        for slug_c in per_entity:
+            if slug_c not in display:  # 나라가 아닌 엔티티(Grab, 파파고, 유럽 등)는 뺀다
+                continue
+            row = per_entity[slug_c]
+            r = rank_by_slug.get(slug_c)
+            item = {
+                "slug": slug_c,
+                "name": display[slug_c],
+                "genrank_name": row["genrank_name"],
+                "best_rank": row["best_rank"],
+                "models_named": row["models_named"],
+                "per_model": {MODEL_LABELS.get(k, k): v for k, v in sorted(
+                    row["per_model"].items(),
+                    key=lambda kv: models_order.index(kv[0]) if kv[0] in models_order else 99)},
+                "category_rank": r["rank"] if r else None,
+                "category_previous_rank": r["previous_rank"] if r else None,
+            }
+            items.append(item)
+            country_questions[slug_c].append({
+                "slug": slug, "text": text, "label": QUESTION_LABELS[slug],
+                "best_rank": row["best_rank"], "models_named": row["models_named"],
+                "per_model": item["per_model"],
+                "url": f"{KO}/q/{slug}",
+            })
+        items.sort(key=lambda x: (x["best_rank"], -x["models_named"], x["name"]))
+        questions.append({
+            "slug": slug,
+            "label": QUESTION_LABELS[slug],
+            "text": text,
+            "week_start": q_week,
+            "url": f"{KO}/q/{slug}",
+            "n_countries": len(items),
+            "models": [{"id": m["model_id"], "name": MODEL_LABELS.get(m["model_id"], m["name"]),
+                        "api_name": m["name"], "weight": m["weight"]} for m in q.get("models", [])],
+            "items": items,
+        })
+
+    # 국가별 기후 + AI 근거
+    countries = []
+    for genrank_name, disp, slug, city, lat, lon, note in COUNTRIES:
+        clim = json.loads((CLIMATE / f"{slug}.json").read_text(encoding="utf-8"))
+        months = []
+        for m in clim["months"]:
+            rain = month_rain_days(m["rain_days"], m["month"])
+            code, oname = outfit_for(m["tmax"])
+            months.append({
+                "month": m["month"],
+                "tmax": m["tmax"], "tmin": m["tmin"],
+                "rain_days": rain, "precip_mm": m["precip_mm"], "sun_h": m["sun_h"],
+                "outfit": code, "outfit_name": oname,
+                "score": comfort_score(m["tmax"], rain),
+            })
+        r = rank_by_slug[slug]
+        good = [m["month"] for m in sorted(months, key=lambda x: (-x["score"], x["month"]))[:3]]
+        qlist = sorted(country_questions[slug], key=lambda q: (-q["models_named"], q["best_rank"]))
+        countries.append({
+            "slug": slug,
+            "name": disp,
+            "genrank_name": genrank_name,
+            "city": city,
+            "city_note": note,
+            "lat": lat, "lon": lon,
+            "genrank": {
+                "id": r["id"], "rank": r["rank"], "score": r["score"],
+                "previous_rank": r["previous_rank"],
+                "url": f"{KO}/e/{slug}",
+            },
+            "climate": {"period": clim["period"], "elevation": clim.get("elevation"), "months": months},
+            "good_months": good,
+            "questions": qlist,
+        })
+    countries.sort(key=lambda c: c["genrank"]["rank"])
+
+    # 월별 통계 (검산 문장에 쓴다)
+    monthly = []
+    for mi in range(12):
+        counts = {code: [] for code, *_ in OUTFITS}
+        for c in countries:
+            mo = c["climate"]["months"][mi]
+            counts[mo["outfit"]].append(c["slug"])
+        monthly.append({"month": mi + 1, "counts": counts,
+                        "warmest": sorted(((c["climate"]["months"][mi]["tmax"], c["slug"]) for c in countries), reverse=True)[:5]})
+
+    booking_cat = ranks_booking["category"]
+    airlines_cat = ranks_airlines["category"]
+    snapshot = {
+        "meta": {
+            "built_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "week_start": week_start,
+            "previous_week": prev_week,
+            "methodology_version": ranks_countries["methodology_version"],
+            "latest_run": {"week_start": latest_run["week_start"], "completed_questions": latest_run["questions_completed"],
+                           "completed_at": latest_run["completed_at"]} if latest_run else None,
+            "genrank_base": GENRANK,
+            "genrank_ko": KO,
+            "attribution": "출처: GenRank.com",
+            "language": "ko",
+            "climate_period": "2015~2024",
+            "climate_source": "ERA5 재분석 (Open-Meteo Historical Weather API)",
+            "climate_license": "Open-Meteo 데이터 (CC BY 4.0, ERA5 © Copernicus)",
+            "api_paths": [
+                "/api/v2/categories/places-travel-countries",
+                "/api/v2/categories/places-travel-countries/rankings",
+                "/api/v2/categories/places-travel-countries/questions",
+                "/api/v2/questions/{slug}/results (국가 질문 7개)",
+                "/api/v2/categories/services-travel-booking/rankings",
+                "/api/v2/categories/services-travel-airlines/rankings",
+                "/api/v2/models", "/api/v2/runs",
+            ],
+            "snapshot_requests": len(manifest.get("requests", [])),
+        },
+        "models": [{"id": m["model_id"], "name": MODEL_LABELS.get(m["model_id"], m["name"]),
+                    "api_name": m["name"], "provider": m["provider"], "weight": m["weight"]}
+                   for m in models["models"]],
+        "outfits": [{"code": c, "name": n, "range": r} for c, n, r, _, _ in OUTFITS],
+        "countries": countries,
+        "questions": questions,
+        "monthly": monthly,
+        "booking": {
+            "category": {"key": booking_cat["key"], "name": booking_cat["name_ko"],
+                         "url": f"{KO}/c/{booking_cat['key']}"},
+            "week_start": ranks_booking["week_start"],
+            "items": [{"rank": x["rank"], "name": x["name"], "slug": x["slug"], "url": f"{KO}/e/{x['slug']}"}
+                      for x in ranks_booking["rankings"][:10]],
+            "questions": [{"slug": q["slug"], "text": q["text"], "url": f"{KO}/q/{q['slug']}"}
+                          for q in questions_booking["questions"][:7]],
+        },
+        "airlines": {
+            "category": {"key": airlines_cat["key"], "name": airlines_cat["name_ko"],
+                         "url": f"{KO}/c/{airlines_cat['key']}"},
+            "week_start": ranks_airlines["week_start"],
+            "items": [{"rank": x["rank"], "name": x["name"], "slug": x["slug"], "url": f"{KO}/e/{x['slug']}"}
+                      for x in ranks_airlines["rankings"][:10]],
+        },
+    }
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    OUT.write_text(json.dumps(snapshot, ensure_ascii=False, indent=1), encoding="utf-8")
+    print("countries", len(countries), "questions", len(questions), "->", OUT, OUT.stat().st_size, "bytes")
+    for c in countries[:3] + countries[-2:]:
+        print(c["name"], c["city"], "good", c["good_months"], [m["outfit_name"] for m in c["climate"]["months"]])
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

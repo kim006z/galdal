@@ -1,0 +1,243 @@
+"""data/snapshot.json 과 도구 함수의 불변 조건을 검사한다."""
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+
+from countries import COUNTRIES, OUTFITS, outfit_for, round_half  # noqa: E402
+from build_data import comfort_score, month_rain_days  # noqa: E402
+
+SNAP = json.loads((ROOT / "data" / "snapshot.json").read_text(encoding="utf-8"))
+COUNTRIES_DATA = SNAP["countries"]
+BY_SLUG = {c["slug"]: c for c in COUNTRIES_DATA}
+QUESTIONS = SNAP["questions"]
+QUESTION_BY_SLUG = {q["slug"]: q for q in QUESTIONS}
+WEEK = "2026-12-27"
+
+
+def test_meta_week_and_attribution():
+    meta = SNAP["meta"]
+    assert meta["week_start"] == WEEK
+    assert meta["previous_week"] == "2026-12-20"
+    assert meta["attribution"] == "출처: GenRank.com"
+    assert meta["methodology_version"] == "7.3"
+    assert meta["climate_period"] == "2015~2024"
+    assert "Open-Meteo" in meta["climate_source"]
+
+
+def test_country_count_and_unique_slugs():
+    assert len(COUNTRIES_DATA) == 44
+    assert len({c["slug"] for c in COUNTRIES_DATA}) == 44
+    assert len({c["name"] for c in COUNTRIES_DATA}) == 44
+
+
+def test_countries_sorted_by_genrank_rank():
+    ranks = [c["genrank"]["rank"] for c in COUNTRIES_DATA]
+    assert ranks == sorted(ranks)
+    assert len(set(ranks)) == len(ranks)
+
+
+def test_every_country_has_twelve_months():
+    for c in COUNTRIES_DATA:
+        months = c["climate"]["months"]
+        assert [m["month"] for m in months] == list(range(1, 13)), c["slug"]
+
+
+def test_temperature_ranges_are_plausible():
+    for c in COUNTRIES_DATA:
+        for m in c["climate"]["months"]:
+            assert -30 <= m["tmax"] <= 50, (c["slug"], m["month"], m["tmax"])
+            assert -40 <= m["tmin"] <= 35, (c["slug"], m["month"], m["tmin"])
+            assert m["tmin"] < m["tmax"], (c["slug"], m["month"])
+
+
+def test_outfit_matches_temperature_band():
+    for c in COUNTRIES_DATA:
+        for m in c["climate"]["months"]:
+            code, name = outfit_for(m["tmax"])
+            assert m["outfit"] == code
+            assert m["outfit_name"] == name
+
+
+def test_rain_days_within_month_length():
+    days = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+    for c in COUNTRIES_DATA:
+        for m in c["climate"]["months"]:
+            assert 0 <= m["rain_days"] <= days[m["month"] - 1]
+
+
+def test_good_months_are_three_distinct_months():
+    for c in COUNTRIES_DATA:
+        good = c["good_months"]
+        assert len(good) == 3
+        assert len(set(good)) == 3
+        assert all(1 <= x <= 12 for x in good)
+
+
+def test_good_months_are_top_scored():
+    for c in COUNTRIES_DATA:
+        top = sorted(c["climate"]["months"], key=lambda m: (-m["score"], m["month"]))[:3]
+        assert set(c["good_months"]) == {m["month"] for m in top}
+
+
+def test_every_country_has_question_evidence():
+    for c in COUNTRIES_DATA:
+        assert len(c["questions"]) >= 1
+        for q in c["questions"]:
+            assert 1 <= q["best_rank"] <= 40
+            assert 1 <= q["models_named"] <= 6
+            assert q["url"].startswith("https://www.genrank.com/ko-kr/q/")
+
+
+def test_seven_questions_active_country_category():
+    assert len(QUESTIONS) == 7
+    slugs = set(QUESTION_BY_SLUG)
+    assert "travel-countries-best-general-5" in slugs  # 겨울 따뜻
+    assert "countries-visit-ko" in slugs
+    for q in QUESTIONS:
+        assert q["week_start"] == WEEK
+        assert q["text"] and q["label"]
+        assert q["url"] == f"https://www.genrank.com/ko-kr/q/{q['slug']}"
+
+
+def test_question_items_are_ranked_and_known_countries():
+    for q in QUESTIONS:
+        assert q["n_countries"] == len(q["items"])
+        ranks = [it["best_rank"] for it in q["items"]]
+        assert ranks == sorted(ranks)
+        for it in q["items"]:
+            assert it["slug"] in BY_SLUG
+            assert 1 <= it["models_named"] <= 6
+            assert len(it["per_model"]) == it["models_named"]
+
+
+def test_question_named_models_have_ranks_per_model():
+    for q in QUESTIONS:
+        for it in q["items"]:
+            for model, rank in it["per_model"].items():
+                assert model and isinstance(rank, int) and rank >= 1
+
+
+def test_non_country_entities_are_filtered_out():
+    names = {c["name"] for c in COUNTRIES_DATA}
+    for bad in ("Grab", "파파고", "Google 번역기", "유럽", "동유럽", "서유럽", "발트 3국"):
+        assert bad not in names
+
+
+def test_country_category_ranking_links_are_valid():
+    for c in COUNTRIES_DATA:
+        assert c["genrank"]["url"] == f"https://www.genrank.com/ko-kr/e/{c['slug']}"
+        assert c["genrank"]["score"] > 0
+
+
+def test_winter_question_january_fact():
+    winter = QUESTION_BY_SLUG["travel-countries-best-general-5"]
+    assert winter["n_countries"] == 14
+    tee = [it for it in winter["items"] if BY_SLUG[it["slug"]]["climate"]["months"][0]["outfit"] == "tee"]
+    other = [it for it in winter["items"] if it not in tee]
+    assert len(tee) == 11
+    assert {it["name"] for it in other} == {"대만", "뉴질랜드", "일본"}
+    for it in other:
+        tmax = BY_SLUG[it["slug"]]["climate"]["months"][0]["tmax"]
+        assert 19 <= tmax <= 23
+
+
+def test_january_tee_and_dry_fact():
+    jan_tee = [c for c in COUNTRIES_DATA if c["climate"]["months"][0]["outfit"] == "tee"]
+    jan_dry = [c for c in jan_tee if c["climate"]["months"][0]["rain_days"] <= 10]
+    assert len(jan_tee) == 17
+    assert len(jan_dry) == 8
+
+
+def test_monthly_counts_sum_to_country_total():
+    for m in SNAP["monthly"]:
+        total = sum(len(v) for v in m["counts"].values())
+        assert total == 44
+        assert set(m["counts"]) == {o[0] for o in OUTFITS}
+
+
+def test_monthly_counts_match_countries():
+    for i, m in enumerate(SNAP["monthly"]):
+        for code, slugs in m["counts"].items():
+            assert set(slugs) == {c["slug"] for c in COUNTRIES_DATA if c["climate"]["months"][i]["outfit"] == code}
+
+
+def test_models_panel_is_six_with_full_weight():
+    assert len(SNAP["models"]) == 6
+    total = sum(m["weight"] for m in SNAP["models"])
+    assert abs(total - 1.0) < 1e-6
+    names = [m["name"] for m in SNAP["models"]]
+    assert "네이버 AI 브리핑" in names and "네이버 AI 탭" in names
+
+
+def test_booking_and_airlines_blocks():
+    assert SNAP["booking"]["items"][0]["name"] == "여기어때"
+    assert len(SNAP["booking"]["items"]) == 10
+    assert SNAP["airlines"]["items"][0]["name"] == "Singapore Airlines"
+    assert SNAP["booking"]["week_start"] == WEEK
+
+
+def test_country_cities_have_valid_coordinates():
+    for c in COUNTRIES_DATA:
+        assert -90 <= c["lat"] <= 90
+        assert -180 <= c["lon"] <= 180
+        assert c["city"]
+    assert BY_SLUG["태국"]["city"] == "방콕"
+    assert BY_SLUG["일본"]["city"] == "오키나와 나하"
+
+
+def test_country_table_covers_every_named_country():
+    named = {it["slug"] for q in QUESTIONS for it in q["items"]}
+    assert named == set(BY_SLUG)
+
+
+# ---- 도구 함수 ----
+
+
+def test_outfit_boundaries():
+    assert outfit_for(24.0)[0] == "tee"
+    assert outfit_for(23.9)[0] == "long"
+    assert outfit_for(20.0)[0] == "long"
+    assert outfit_for(19.9)[0] == "jacket"
+    assert outfit_for(14.0)[0] == "jacket"
+    assert outfit_for(5.0)[0] == "coat"
+    assert outfit_for(4.9)[0] == "padded"
+    assert outfit_for(-12.0)[0] == "padded"
+
+
+def test_round_half_rounds_up():
+    assert round_half(0.5) == 1
+    assert round_half(2.5) == 3
+    assert round_half(2.4) == 2
+
+
+def test_month_rain_days_uses_month_length():
+    assert month_rain_days(1.0, 2) == 28
+    assert month_rain_days(1.0, 1) == 31
+    assert month_rain_days(0.0, 7) == 0
+
+
+def test_comfort_score_prefers_mild_and_dry():
+    assert comfort_score(24, 2) > comfort_score(24, 12)
+    assert comfort_score(24, 2) > comfort_score(4, 2)
+    assert comfort_score(24, 2) > comfort_score(40, 2)
+    assert comfort_score(24, 1) == comfort_score(24, 4)
+
+
+def test_cities_table_has_44_entries():
+    assert len(COUNTRIES) == 44
+    assert len({c[2] for c in COUNTRIES}) == 44
+
+
+@pytest.mark.parametrize("slug", ["태국", "일본", "대만", "브라질-없음"])
+def test_lookup_unknown_country_is_absent(slug):
+    if slug == "브라질-없음":
+        assert slug not in BY_SLUG
+    else:
+        assert slug in BY_SLUG

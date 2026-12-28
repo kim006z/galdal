@@ -1,0 +1,7 @@
+갈 달은 GenRank.com에서 AI 6곳이 추천한 나라 44곳을 2015~2024년 실제 기온과 맞춰, 입고 싶은 옷과 달로 여행지를 고르게 해 주는 표입니다. 순위표를 다시 그린 화면이 아니라, 추천을 '옷차림'과 '달'로 다시 묻는 도구입니다.
+
+쓰는 순서. 첫 화면에서 입고 싶은 옷(반팔, 얇은 긴팔, 가디건·재킷, 코트, 패딩)과 달(1~12월)을 고르면, 그 옷을 입고 갈 수 있는 AI 추천 나라가 바로 나옵니다. '비 오는 날이 10일 이하인 곳만 보기'를 켜면 더 좁혀집니다. 예를 들어 1월 반팔은 17곳이고, 비 오는 날 10일 이하만 고르면 태국, 베트남, 캄보디아, 라오스, 인도, 아랍에미리트, 몰디브, 쿠바 8곳입니다. 나라를 누르면 기온으로 고른 갈 달(상위 세 달), 12개월 막대와 표, AI 6곳이 이 나라를 부른 질문 7개와 AI별 순위가 나옵니다. 첫 화면의 '이번 주 검산'은 AI가 '겨울에 따뜻하게 여행할 수 있는 나라'로 꼽은 14곳을 1월 기온으로 검산해, 반팔이 맞는 곳 11곳과 가디건·재킷이 맞는 대만(타이베이 19.2°C), 일본(오키나와 19.4°C)을 보여 줍니다. 마지막에는 GenRank.com이 뽑은 예약 플랫폼과 항공사로 이어집니다.
+
+쓴 API 데이터. /api/v2/categories/places-travel-countries/rankings(국가 44곳 순위), /questions(질문 7개), /api/v2/questions/{slug}/results 7개(질문별 AI 6곳의 답변에 나온 나라 89건과 AI별 순위), services-travel-booking·services-travel-airlines 순위, /models, /runs를 측정 주 2026-12-27(방법론 7.3)에 받아 data/snapshot.json으로 저장해 화면의 모든 수치에 썼습니다. 기온은 Open-Meteo ERA5 재분석 2015~2024년 월별 평년값이고, 지금 기온만 브라우저에서 Open-Meteo를 부릅니다. 출처: GenRank.com.
+
+실행 방법. https://kim006z.github.io/galdal/ 에서 바로 열립니다. 저장소 https://github.com/kim006z/galdal 에서 python3 -m http.server 8000 --directory site 로 열고, python3 -m pytest -q(316개)와 GALDAL_E2E=1 python3 -m pytest tests/test_e2e.py -q(30개)로 시험합니다. 새 주 데이터는 GENRANK_API_KEY 환경변수로 tools/fetch_genrank.py, tools/build_data.py, tools/build_site.py를 차례로 돌려 갱신합니다. 키는 저장소와 화면에 없습니다. 쪽은 68장이고, 모든 쪽에 측정 주와 출처: GenRank.com, GenRank.com 원문 링크가 붙습니다.

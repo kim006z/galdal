@@ -1,0 +1,1 @@
+AI 코딩 도구 Claude(Pickle 에이전트)로 코드, 데이터 수집 스크립트, 시험, 화면 설계와 문구, 공유 그림, 시연 영상 녹화 스크립트를 만들었습니다. 작품의 기획과 방향, 데이터 선택, 제출 결정은 참가자 김정현이 했습니다. 글꼴은 Noto Sans CJK KR, Noto Serif CJK KR(둘 다 SIL OFL 1.1)을 필요한 글자만 덜어 썼습니다. 기온 자료는 Open-Meteo ERA5 재분석(CC BY 4.0, ERA5 © Copernicus)을 씁니다. GenRank.com 데이터는 약관 3조에 따라 출처를 밝히고 씁니다.

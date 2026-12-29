@@ -19,7 +19,7 @@ PAPER = "#f3eee2"
 INK = "#1b1815"
 MUTED = "#6c6456"
 RULE = "#d6ccb7"
-BAND = {"tee": "#bd3f24", "long": "#c8781f", "jacket": "#6f8737", "coat": "#2f7289", "padded": "#27456c"}
+BAND = {"tee": "#bd3f24", "long": "#a85f12", "jacket": "#6f8737", "coat": "#2f7289", "padded": "#27456c"}
 SOFT = {"tee": "#f1d4c7", "long": "#f4e1c4", "jacket": "#e3e7c6", "coat": "#d2e2e8", "padded": "#d3dae8"}
 BAND_TEXT = {"tee": "#8c2c18", "long": "#824f0f", "jacket": "#4b5d22", "coat": "#1f5266", "padded": "#1b3357"}
 SERIF = "/usr/share/fonts/pickle-hwp/NotoSerifCJKkr-Regular.ttf"
@@ -145,6 +145,16 @@ def main() -> int:
     d.text((72, 346), "옷차림 다섯 칸과 갈 달 점수, 한계와 출처", font=font(SANS, 28), fill=MUTED)
     band_legend(d, 72, 500)
     save(img, "how.png")
+
+    # responsive (화면 점검)
+    img, d = base()
+    d.text((72, 118), "화면 점검", font=font(SANS, 26), fill=MUTED)
+    d.text((72, 164), "휴대폰과 넓은 화면에서", font=font(SERIF, 78), fill=INK)
+    d.text((72, 260), "어떻게 보이나", font=font(SERIF, 78), fill=INK)
+    d.text((72, 382), "390·768·1280·1440·1920px 실제 Chromium 측정 · 가로 넘침 0px", font=font(SANS, 28), fill=MUTED)
+    d.text((72, 428), "휴대폰 목록 세 칸 배치 · 글꼴 용량 · 명도 대비를 글로 적음", font=font(SANS, 28), fill=MUTED)
+    band_legend(d, 72, 520)
+    save(img, "responsive.png")
 
     print("og images", len(list(OUT.glob("*.png"))))
     return 0

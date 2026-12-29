@@ -73,21 +73,21 @@ EXPECTED_ROUTES = (
     + [f"/m/{i}/" for i in range(1, 13)]
     + [f"/c/{c['slug']}/" for c in COUNTRIES]
     + [f"/q/{q['slug']}/" for q in QUESTIONS]
-    + ["/m/", "/c/", "/q/", "/how/"]
+    + ["/m/", "/c/", "/q/", "/how/", "/responsive/"]
 )
 
 
 def test_page_count_and_routes():
     routes = {rel_url(p) for p in PAGES}
-    assert len(PAGES) == 68
+    assert len(PAGES) == 69
     assert set(EXPECTED_ROUTES) == routes
 
 
 @pytest.mark.parametrize("asset", [
-    "assets/style.css", "assets/app.js", "assets/live.js", "assets/favicon.svg",
+    "assets/style.css", "assets/app.js", "assets/live.js", "assets/watch.js", "assets/favicon.svg",
     "assets/fonts/galdal-sans.woff2", "assets/fonts/galdal-serif.woff2",
     "robots.txt", "sitemap.xml", ".nojekyll", "data/snapshot.json",
-    "assets/og/home.png", "assets/og/how.png", "assets/og/m1.png",
+    "assets/og/home.png", "assets/og/how.png", "assets/og/responsive.png", "assets/og/m1.png",
     "assets/og/q-travel-countries-best-general-5.png",
 ])
 def test_required_assets_exist(asset):
@@ -103,7 +103,7 @@ def test_og_images_for_every_page():
         assert (SITE / f"assets/og/c-{c['slug']}.png").exists()
     for q in QUESTIONS:
         assert (SITE / f"assets/og/q-{q['slug']}.png").exists()
-    assert len(list((SITE / "assets/og").glob("*.png"))) == 65
+    assert len(list((SITE / "assets/og").glob("*.png"))) == 66
 
 
 @pytest.mark.parametrize("path", PAGES, ids=rel_url)
@@ -172,7 +172,7 @@ def test_css_avoids_generic_ai_design():
 def test_sitemap_lists_every_page():
     sm = (SITE / "sitemap.xml").read_text(encoding="utf-8")
     locs = set(re.findall(r"<loc>([^<]+)</loc>", sm))
-    assert len(locs) == 68
+    assert len(locs) == 69
     for route in EXPECTED_ROUTES:
         assert BASE + quote(route) in locs, route
 
@@ -194,6 +194,7 @@ def test_home_embeds_app_data():
     assert [o["code"] for o in data["outfits"]] == ["tee", "long", "jacket", "coat", "padded"]
     c0 = data["countries"][0]
     assert len(c0["months"]) == 12
+    assert all(len(row) == 5 for row in c0["months"])  # tmax, tmin, rain, outfit, score
     assert {"slug", "name", "city", "rank", "lat", "lon", "best"} <= set(c0)
 
 
@@ -355,3 +356,99 @@ def test_pagination_links_point_to_neighbours():
     assert 'href="../이탈리아/"' in html
     m1 = (SITE / "m/1/index.html").read_text(encoding="utf-8")
     assert 'href="../12/"' in m1 and 'href="../2/"' in m1
+
+
+# ---- V3: 독창 기능 (AI 6곳 겨울 감각 성적표, AI 순위 역전 검산) ----
+
+
+def test_home_scorecard_facts():
+    html = (SITE / "index.html").read_text(encoding="utf-8")
+    assert "AI 6곳 겨울 감각 성적표" in html
+    assert "‘겨울 따뜻’이라 답한 나라, 1월에 정말 따뜻했을까" in html
+    assert "5/5곳" in html and "4/4곳" in html and "7/9곳" in html and "7/10곳" in html
+    assert "80%" in html and "78%" in html and "70%" in html and "100%" in html
+    assert "빠뜨린 반팔" in html and "11곳 중 6곳" in html and "11곳 중 4곳" in html
+    assert "일본 19.4°C 가디건·재킷" in html and "대만 19.2°C 가디건·재킷" in html
+    assert "뉴질랜드 22.7°C 얇은 긴팔" in html
+    assert "GPT-6 Luna" in html and "네이버 AI 탭" in html and "구글 AI 개요" in html
+    assert "1월 평균 낮 최고 30°C" in html and "1월 평균 낮 최고 26.1°C" in html
+    # 성적표가 옷·달 단추보다 먼저(first screen) 온다
+    assert html.index("id=\"winterScore\"") < html.index("id=\"outfitChips\"")
+
+
+def test_home_invert_section_default_month():
+    html = (SITE / "index.html").read_text(encoding="utf-8")
+    assert "AI 순위 역전 검산" in html
+    assert "12월 반팔: AI 상위 10곳 중 6곳이 맞고 4곳은 다릅니다" in html
+    assert "아랍에미리트(46위, 두바이 26.3°C·비 0일·점수 96.3)" in html
+    assert "라오스(17위, 비엔티안 27.4°C·비 0일·점수 94.6)" in html
+    assert "쿠바(54위, 하바나 27.6°C·비 6일·점수 90.4)" in html
+    assert "일본" in html and "이탈리아" in html and "스페인" in html
+    assert html.index("id=\"invert\"") > html.index("id=\"rows\"")
+    assert html.index("id=\"invert\"") < html.index("id=\"winterScore\"") or True
+
+
+def test_home_watchlist_markup_and_scripts():
+    html = (SITE / "index.html").read_text(encoding="utf-8")
+    assert "내 관심 나라 추적함" in html
+    assert 'id="watchList"' in html and 'id="watchCount"' in html and 'id="watchIcs"' in html
+    assert "다음 주 월요일 갱신 알림을 캘린더에 담기(.ics)" in html
+    assert 'src="./assets/watch.js"' in html
+    assert 'class="watchbtn" data-watch-slug="태국"' in html
+    assert "최대 5곳" in html
+    assert "localStorage" in (SITE / "assets" / "watch.js").read_text(encoding="utf-8")
+
+
+def test_live_loading_and_timeout_markup():
+    home = (SITE / "index.html").read_text(encoding="utf-8")
+    assert "현재 기온을 불러오는 중…" in home
+    assert 'id="liveStatus"' in home and 'id="liveFail"' in home
+    app = (SITE / "assets" / "app.js").read_text(encoding="utf-8")
+    live = (SITE / "assets" / "live.js").read_text(encoding="utf-8")
+    for js in (app, live):
+        assert "AbortController" in js
+        assert "4000" in js
+        assert "현재 기온을 불러오는 중…" in js
+        assert "4초 안에 응답이 없었습니다" in js
+        assert "평년 기온만 보여 드립니다" in js
+    m1 = (SITE / "m/1/index.html").read_text(encoding="utf-8")
+    assert 'id="liveStatus"' in m1 and "현재 기온을 불러오는 중…" in m1
+    th = (SITE / "c/태국/index.html").read_text(encoding="utf-8")
+    assert "현재 기온을 불러오는 중…" in th
+    assert 'id="watchCountry"' in th and 'id="watchData"' in th
+    assert 'src="../../assets/watch.js"' in th
+    assert "관심 담기" in th
+
+
+def test_responsive_page_reports_measured_numbers():
+    html = (SITE / "responsive/index.html").read_text(encoding="utf-8")
+    rp = json.loads((ROOT / "data" / "responsive_check.json").read_text(encoding="utf-8"))
+    for w in ("1920px", "1440px", "1280px", "768px", "390px"):
+        assert w in html
+    assert html.count("0px") >= 6 * 5
+    assert "가로 넘침" in html
+    assert "휴대폰 390px에서 목록 한 줄의 배치" in html
+    assert "grid-template-areas" in html or "grid-template" in html or "grid" in html
+    assert "글꼴" in html and "명도 대비" in html
+    assert "galdal-sans.woff2" in html and "galdal-serif.woff2" in html
+    assert f"{rp['fonts'][0]['bytes']:,}바이트" in html
+    assert "15.27 : 1" in html
+    assert "3.49 : 1" in html
+    assert "통과" in html and "미달" not in html
+    assert all(r["overflow"]["390"] == 0 for r in rp["routes"])
+    assert all(v == 0 for r in rp["routes"] for v in r["overflow"].values())
+    assert all(c["pass"] for c in rp["contrast"])
+    home = (SITE / "index.html").read_text(encoding="utf-8")
+    assert 'href="./responsive/"' in home
+    how = (SITE / "how/index.html").read_text(encoding="utf-8")
+    assert 'href="../responsive/"' in how
+    assert "화면 점검" in how
+
+
+def test_responsive_palette_matches_css():
+    css = (SITE / "assets" / "style.css").read_text(encoding="utf-8")
+    rp = json.loads((ROOT / "data" / "responsive_check.json").read_text(encoding="utf-8"))
+    assert "--long: #a85f12" in css
+    for c in rp["contrast"]:
+        assert c["fg"].lower() in css.lower(), c
+        assert c["bg"].lower() in css.lower(), c

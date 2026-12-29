@@ -23,7 +23,7 @@ EXTRA = "맑음대체로흐림안개이슬비눈소나기소낙눈뇌우지금�
 def collect_chars() -> str:
     chars = set(" 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz.,%()[]{}<>/\\|-_=+:;!?@#$&*^~'\"`")
     chars |= set(EXTRA)
-    for p in list(SITE.rglob("*.html")) + [SITE / "assets" / "app.js", SITE / "robots.txt", SITE / "sitemap.xml"]:
+    for p in list(SITE.rglob("*.html")) + [SITE / "assets" / "app.js", SITE / "assets" / "live.js", SITE / "assets" / "watch.js", SITE / "robots.txt", SITE / "sitemap.xml"]:
         text = p.read_text(encoding="utf-8")
         text = re.sub(r"<[^>]+>", " ", text)
         chars |= set(text)

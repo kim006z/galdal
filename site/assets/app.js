@@ -20,6 +20,11 @@
     OUTFIT_RANGE[o.code] = o.range;
   });
 
+  var W = window.GaldalWatch || null;
+  var MAX_WATCH = W ? W.MAX : 5;
+  var SITE_URL = "https://kim006z.github.io/galdal/";
+  var LIVE_TIMEOUT_MS = 4000;
+
   function clampMonth(n) {
     n = parseInt(n, 10);
     return n >= 1 && n <= 12 ? n : null;
@@ -44,7 +49,17 @@
     title: document.getElementById("resultTitle"),
     note: document.getElementById("resultNote"),
     rows: document.getElementById("rows"),
-    liveFail: document.getElementById("liveFail")
+    liveFail: document.getElementById("liveFail"),
+    liveStatus: document.getElementById("liveStatus"),
+    invertTitle: document.getElementById("invertTitle"),
+    invertNote: document.getElementById("invertNote"),
+    invertMiss: document.getElementById("invertMiss"),
+    invertHidden: document.getElementById("invertHidden"),
+    watchList: document.getElementById("watchList"),
+    watchCount: document.getElementById("watchCount"),
+    watchMsg: document.getElementById("watchMsg"),
+    watchTopMsg: document.getElementById("watchTopMsg"),
+    watchIcs: document.getElementById("watchIcs")
   };
 
   var live = {}; // slug -> {temp, code, local}
@@ -58,6 +73,13 @@
     80: "소나기", 81: "소나기", 82: "소나기", 85: "소낙눈", 86: "소낙눈",
     95: "뇌우", 96: "뇌우", 99: "뇌우"
   };
+
+  function bySlug(slug) {
+    for (var i = 0; i < data.countries.length; i += 1) {
+      if (data.countries[i].slug === slug) return data.countries[i];
+    }
+    return null;
+  }
 
   function filtered() {
     var m = state.month - 1;
@@ -104,6 +126,13 @@
     name.href = root + "c/" + encodeURIComponent(c.slug) + "/";
     who.appendChild(name);
     who.appendChild(make("span", "city", c.city));
+    var saved = W && W.has(c.slug);
+    var wb = make("button", "watchbtn", saved ? "관심 담김" : "관심 담기");
+    wb.type = "button";
+    wb.setAttribute("data-watch-slug", c.slug);
+    wb.setAttribute("aria-pressed", saved ? "true" : "false");
+    wb.title = "관심 나라에 담기 (이 브라우저에 최대 5곳)";
+    who.appendChild(wb);
     li.appendChild(who);
 
     var temp = make("span", "temp");
@@ -144,6 +173,209 @@
     li.appendChild(nowSpan);
     return li;
   }
+
+  // ---------- AI 순위 역전 검산 ----------
+
+  function inversionData() {
+    var m = state.month - 1;
+    var ranked = data.countries.slice().sort(function (a, b) { return a.rank - b.rank; });
+    var top10 = ranked.slice(0, 10);
+    var fit = top10.filter(function (c) { return c.months[m][3] === state.outfit; });
+    var miss = top10.filter(function (c) { return c.months[m][3] !== state.outfit; });
+    var pool = data.countries.filter(function (c) {
+      if (c.months[m][3] !== state.outfit) return false;
+      if (state.dry && c.months[m][2] > 10) return false;
+      return true;
+    });
+    var hidden = pool.filter(function (c) { return c.rank > 10; }).sort(function (a, b) {
+      var d = b.months[m][4] - a.months[m][4];
+      if (Math.abs(d) > 1e-9) return d;
+      return a.rank - b.rank;
+    }).slice(0, 3);
+    return { m: m, fit: fit, miss: miss, hidden: hidden, pool: pool };
+  }
+
+  function renderInvert() {
+    if (!el.invertTitle) return;
+    var inv = inversionData();
+    var m = inv.m;
+    var mname = state.month + "월";
+    var oname = OUTFIT_NAME[state.outfit];
+    var rng = OUTFIT_RANGE[state.outfit];
+
+    el.invertTitle.textContent = mname + " " + oname + ": AI 상위 10곳 중 " + inv.fit.length +
+      "곳이 맞고 " + inv.miss.length + "곳은 다릅니다";
+
+    var note = "GenRank.com 국가 순위 1~10위 가운데 " + mname + "에 " + oname + "(" + rng + ")인 곳은 " +
+      inv.fit.length + "곳입니다. ";
+    if (inv.hidden.length) {
+      note += "상위 10곳 밖에서 기온이 가장 잘 맞는 곳은 " + inv.hidden.map(function (c) {
+        var r = c.months[m];
+        return c.name + "(" + c.rank + "위, " + c.city + " " + fmt(r[0]) + "°C·비 " + r[2] + "일·점수 " + fmt(r[4]) + ")";
+      }).join(", ") + "입니다.";
+    } else {
+      note += "이 달에 " + oname + "인 나라는 " + inv.pool.length + "곳입니다.";
+    }
+    el.invertNote.textContent = note + " 측정 주 " + data.week + " · 출처: GenRank.com";
+
+    if (el.invertMiss) {
+      el.invertMiss.textContent = "";
+      if (!inv.miss.length) {
+        el.invertMiss.appendChild(make("li", "empty", "AI 상위 10곳 모두 이 달 옷차림이 맞습니다."));
+      } else {
+        inv.miss.forEach(function (c) {
+          var r = c.months[m];
+          var li = make("li", null);
+          li.appendChild(make("span", "irank", c.rank + "위"));
+          li.appendChild(document.createTextNode(" "));
+          var a = make("a", null, c.name);
+          a.href = root + "c/" + encodeURIComponent(c.slug) + "/";
+          li.appendChild(a);
+          li.appendChild(make("span", "city", " " + c.city + " "));
+          li.appendChild(make("strong", "band-" + r[3], fmt(r[0]) + "°C"));
+          li.appendChild(document.createTextNode(" "));
+          li.appendChild(make("span", "tagon band-soft-" + r[3], OUTFIT_NAME[r[3]]));
+          el.invertMiss.appendChild(li);
+        });
+      }
+    }
+
+    if (el.invertHidden) {
+      el.invertHidden.textContent = "";
+      if (!inv.hidden.length) {
+        el.invertHidden.appendChild(make("li", "empty", "이 달에 " + oname + "인 나라가 없습니다."));
+      } else {
+        inv.hidden.forEach(function (c) {
+          var r = c.months[m];
+          var li = make("li", null);
+          li.appendChild(make("span", "irank", c.rank + "위"));
+          li.appendChild(document.createTextNode(" "));
+          var a = make("a", null, c.name);
+          a.href = root + "c/" + encodeURIComponent(c.slug) + "/";
+          li.appendChild(a);
+          li.appendChild(make("span", "city", " " + c.city + " "));
+          li.appendChild(make("strong", "band-" + r[3], fmt(r[0]) + "°C "));
+          li.appendChild(make("span", "muted", "비 " + r[2] + "일 · 점수 " + fmt(r[4])));
+          el.invertHidden.appendChild(li);
+        });
+      }
+    }
+  }
+
+  // ---------- 관심 나라 추적함 ----------
+
+  function watchItemFor(c, month) {
+    var r = c.months[month - 1];
+    return {
+      slug: c.slug, name: c.name, city: c.city, rank: c.rank, week: data.week,
+      month: month, tmax: r[0], outfit: r[3], outfitName: OUTFIT_NAME[r[3]],
+      savedAt: new Date().toISOString()
+    };
+  }
+
+  function setWatchMsg(text) {
+    if (el.watchMsg) el.watchMsg.textContent = text;
+    if (el.watchTopMsg) el.watchTopMsg.textContent = text;
+  }
+
+  function updateWatchButtons() {
+    if (!W) return;
+    var saved = {};
+    W.list().forEach(function (i) { saved[i.slug] = 1; });
+    Array.prototype.forEach.call(document.querySelectorAll(".watchbtn[data-watch-slug]"), function (b) {
+      var on = !!saved[b.getAttribute("data-watch-slug")];
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+      b.textContent = on ? "관심 담김" : "관심 담기";
+    });
+  }
+
+  function renderWatch() {
+    if (!W || !el.watchList) return;
+    var items = W.list();
+    if (el.watchCount) el.watchCount.textContent = items.length + "/" + MAX_WATCH;
+    el.watchList.textContent = "";
+    if (!items.length) {
+      el.watchList.appendChild(make("li", "empty",
+        "아직 담은 나라가 없습니다. 목록의 ‘관심 담기’를 누르면 여기에 최대 5곳까지 담깁니다."));
+    } else {
+      items.forEach(function (it) {
+        var cur = bySlug(it.slug);
+        var li = make("li", "watchitem");
+        li.setAttribute("data-slug", it.slug);
+        var top = make("div", "wtop");
+        if (cur) {
+          var a = make("a", "cname", it.name);
+          a.href = root + "c/" + encodeURIComponent(it.slug) + "/";
+          top.appendChild(a);
+        } else {
+          top.appendChild(make("strong", "cname", it.name));
+        }
+        top.appendChild(make("span", "city", " " + (it.city || "")));
+        li.appendChild(top);
+
+        var cmp = make("div", "wcmp");
+        if (!cur) {
+          cmp.textContent = "이번 판에 이 나라가 없습니다.";
+        } else {
+          var day = String(it.savedAt || "").slice(0, 10);
+          var rankTxt = "저장 " + day + " " + it.rank + "위 → 지금 " + cur.rank + "위 ";
+          if (cur.rank === it.rank) {
+            rankTxt += "(그대로)";
+          } else {
+            var d = it.rank - cur.rank;
+            rankTxt += (d > 0 ? "▲" + d + " 올랐습니다" : "▼" + Math.abs(d) + " 내렸습니다");
+          }
+          cmp.appendChild(make("span", "wrank", rankTxt));
+          var mi = (it.month || 1) - 1;
+          var row = cur.months[mi];
+          var same = Math.abs(row[0] - it.tmax) < 0.05 && row[3] === it.outfit;
+          var tmpTxt = " · " + (it.month || 1) + "월 " + fmt(it.tmax) + "°C " + (it.outfitName || "") +
+            " → 지금 " + fmt(row[0]) + "°C " + OUTFIT_NAME[row[3]] + (same ? " (그대로)" : " (달라짐)");
+          if (it.week && it.week !== data.week) tmpTxt += " · 저장한 판 " + it.week + ", 지금 " + data.week + "판";
+          cmp.appendChild(make("span", "wtmp", tmpTxt));
+        }
+        li.appendChild(cmp);
+        var del = make("button", "watchdel", "빼기");
+        del.type = "button";
+        del.setAttribute("data-watch-remove", it.slug);
+        del.setAttribute("aria-label", it.name + " 관심에서 빼기");
+        li.appendChild(del);
+        el.watchList.appendChild(li);
+      });
+    }
+    if (el.watchIcs) {
+      if (items.length) {
+        el.watchIcs.hidden = false;
+        el.watchIcs.href = W.icsHref(items, data.week, SITE_URL);
+        el.watchIcs.download = "galdal-watchlist.ics";
+      } else {
+        el.watchIcs.hidden = true;
+        el.watchIcs.setAttribute("href", "#");
+      }
+    }
+    updateWatchButtons();
+  }
+
+  function toggleWatch(slug) {
+    if (!W) return;
+    var c = bySlug(slug);
+    if (!c) return;
+    if (W.has(slug)) {
+      W.remove(slug);
+      renderWatch();
+      setWatchMsg("‘" + c.name + "’을(를) 관심 나라에서 뺐습니다.");
+      return;
+    }
+    var res = W.add(watchItemFor(c, state.month));
+    if (res.ok) {
+      renderWatch();
+      setWatchMsg("‘" + c.name + "’을(를) 관심 나라에 담았습니다. (" + res.list.length + "/" + MAX_WATCH + ") 다시 열 때 순위와 기온을 견줘 보여 줍니다.");
+    } else if (res.reason === "full") {
+      setWatchMsg("관심 나라는 최대 " + MAX_WATCH + "곳까지 담을 수 있습니다. 하나를 빼고 담아 주세요.");
+    }
+  }
+
+  // ---------- 그리기 ----------
 
   function render() {
     var list = filtered();
@@ -189,6 +421,9 @@
       }
     }
 
+    renderInvert();
+    updateWatchButtons();
+
     try {
       var q = "?outfit=" + encodeURIComponent(state.outfit) + "&month=" + state.month + (state.dry ? "&dry=1" : "");
       window.history.replaceState(null, "", window.location.pathname + q);
@@ -218,17 +453,78 @@
         render();
       });
     }
+    document.addEventListener("click", function (ev) {
+      var target = ev.target;
+      if (!target || !target.closest) return;
+      var wb = target.closest(".watchbtn[data-watch-slug]");
+      if (wb) {
+        ev.preventDefault();
+        toggleWatch(wb.getAttribute("data-watch-slug"));
+        return;
+      }
+      var del = target.closest("[data-watch-remove]");
+      if (del) {
+        ev.preventDefault();
+        var slug = del.getAttribute("data-watch-remove");
+        if (W) {
+          W.remove(slug);
+          renderWatch();
+          var c = bySlug(slug);
+          setWatchMsg(c ? "‘" + c.name + "’을(를) 관심 나라에서 뺐습니다." : "관심 나라에서 뺐습니다.");
+        }
+      }
+    });
+  }
+
+  // ---------- 지금 기온 (4초 제한, 로딩·실패 안내) ----------
+
+  function failLive(reason) {
+    liveState = "failed";
+    if (el.liveStatus) el.liveStatus.hidden = true;
+    if (el.liveFail) {
+      el.liveFail.hidden = false;
+      el.liveFail.textContent = "지금 기온을 불러오지 못해 평년 기온만 보여 드립니다. " +
+        (reason === "timeout" ? "(4초 안에 응답이 없었습니다)" : "(연결이 끊어졌거나 응답 오류)");
+    }
+    render();
   }
 
   function loadLive() {
-    if (!window.fetch || !data.countries.length) return;
+    if (!window.fetch || !data.countries.length) {
+      failLive("network");
+      return;
+    }
     liveState = "loading";
+    if (el.liveStatus) {
+      el.liveStatus.hidden = false;
+      el.liveStatus.textContent = "현재 기온을 불러오는 중…";
+    }
+    if (el.liveFail) el.liveFail.hidden = true;
+
     var lat = data.countries.map(function (c) { return c.lat; }).join(",");
     var lon = data.countries.map(function (c) { return c.lon; }).join(",");
     var url = "https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon +
       "&current=temperature_2m,weather_code&timezone=auto";
-    var timer = window.setTimeout(function () { if (liveState === "loading") failLive(); }, 8000);
-    fetch(url, { mode: "cors" })
+
+    var controller = null;
+    var timedOut = false;
+    try {
+      controller = new AbortController();
+    } catch (err) {
+      controller = null;
+    }
+    var timer = window.setTimeout(function () {
+      timedOut = true;
+      if (controller) {
+        try { controller.abort(); } catch (err) { /* 이미 끝났으면 무시 */ }
+      }
+      if (liveState === "loading") failLive("timeout");
+    }, LIVE_TIMEOUT_MS);
+
+    var opts = { mode: "cors" };
+    if (controller) opts.signal = controller.signal;
+
+    fetch(url, opts)
       .then(function (res) {
         if (!res.ok) throw new Error("bad status");
         return res.json();
@@ -245,21 +541,17 @@
         });
         if (Object.keys(live).length) {
           liveState = "ok";
+          if (el.liveStatus) el.liveStatus.hidden = true;
+          if (el.liveFail) el.liveFail.hidden = true;
           render();
         } else {
-          failLive();
+          failLive("network");
         }
       })
       .catch(function () {
         window.clearTimeout(timer);
-        failLive();
+        if (liveState !== "failed") failLive(timedOut ? "timeout" : "network");
       });
-  }
-
-  function failLive() {
-    liveState = "failed";
-    if (el.liveFail) el.liveFail.hidden = false;
-    render();
   }
 
   // 새 측정 주가 지났는데 이 쪽이 지난 판이면 알려 준다 (한국 시간 기준 날짜)
@@ -275,5 +567,6 @@
 
   bind();
   render();
+  renderWatch();
   loadLive();
 })();

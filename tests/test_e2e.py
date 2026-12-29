@@ -83,7 +83,7 @@ def mock_forecast(route):
     route.fulfill(status=200, content_type="application/json", body=json.dumps(body))
 
 
-def open_page(browser, path, width=1440, height=900, block_weather=False, live=False):
+def open_page(browser, path, width=1440, height=900, block_weather=False, live=False, wait_until="networkidle"):
     ctx = browser.new_context(viewport={"width": width, "height": height}, device_scale_factor=1)
     page = ctx.new_page()
     w = Watch(page)
@@ -91,8 +91,9 @@ def open_page(browser, path, width=1440, height=900, block_weather=False, live=F
         page.route("**/api.open-meteo.com/**", lambda route: route.abort())
     elif not live:
         page.route("**/api.open-meteo.com/**", mock_forecast)
-    page.goto(BASE + path, wait_until="networkidle", timeout=30000)
-    page.wait_for_timeout(500)
+    page.goto(BASE + path, wait_until=wait_until, timeout=30000)
+    if wait_until == "networkidle":
+        page.wait_for_timeout(500)
     return ctx, page, w
 
 
@@ -248,7 +249,7 @@ def test_how_page(browser, server):
     ctx.close()
 
 
-@pytest.mark.parametrize("path", ["/", "/m/1/", "/c/태국/", "/q/travel-countries-best-general-5/", "/how/", "/c/", "/m/", "/q/"])
+@pytest.mark.parametrize("path", ["/", "/m/1/", "/c/태국/", "/q/travel-countries-best-general-5/", "/how/", "/responsive/", "/c/", "/m/", "/q/"])
 def test_mobile_390_has_no_horizontal_overflow(browser, server, path):
     ctx, page, w = open_page(browser, path, width=390, height=844)
     overflow = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
@@ -277,7 +278,7 @@ def test_mobile_controls_work(browser, server):
 
 
 def test_every_route_loads_without_console_errors(browser, server):
-    paths = ["/m/", "/c/", "/q/", "/m/7/", "/c/일본/", "/c/스페인/"]
+    paths = ["/m/", "/c/", "/q/", "/m/7/", "/c/일본/", "/c/스페인/", "/responsive/"]
     ctx = browser.new_context(viewport={"width": 1280, "height": 900})
     page = ctx.new_page()
     page.route("**/api.open-meteo.com/**", mock_forecast)
@@ -343,4 +344,225 @@ def test_fonts_and_assets_loaded(browser, server):
     fonts = page.evaluate("() => Array.from(document.fonts).map(f => f.family + ':' + f.status)")
     assert any("Galdal Serif" in f for f in fonts)
     assert any("Galdal Sans" in f for f in fonts)
+    ctx.close()
+
+
+# ---- V3: 새 도구와 안정성 ----
+
+
+def test_scorecard_is_on_first_screen_above_picker(browser, server):
+    ctx, page, w = open_page(browser, "/")
+    score = page.locator("#winterScore")
+    assert score.is_visible()
+    assert "AI 6곳 겨울 감각 성적표" in score.inner_text()
+    assert page.locator("#winterScore table.scoretable tbody tr").count() == 6
+    assert "빠뜨린 반팔" in score.inner_text()
+    y_score = score.bounding_box()["y"]
+    y_picker = page.locator("#outfitChips").bounding_box()["y"]
+    assert y_score < y_picker
+    assert y_score < 900  # 1440x900 첫 화면 안에 시작한다
+    w.clean()
+    ctx.close()
+
+
+def test_inversion_updates_with_filter(browser, server):
+    ctx, page, w = open_page(browser, "/")
+    assert "AI 순위 역전 검산" in page.locator("#invert").inner_text()
+    page.locator('.mchip[data-month="1"]').click()
+    page.wait_for_timeout(200)
+    title = page.locator("#invertTitle").inner_text()
+    assert "1월 반팔: AI 상위 10곳 중 6곳이 맞고 4곳은 다릅니다" == title
+    hidden = page.locator("#invertHidden").inner_text()
+    assert "아랍에미리트" in hidden and "99.8" in hidden and "라오스" in hidden and "인도" in hidden
+    miss = page.locator("#invertMiss").inner_text()
+    assert "일본" in miss and "19.4°C" in miss and "이탈리아" in miss and "스페인" in miss
+    assert "아랍에미리트(46위, 두바이 24.1°C·비 3일·점수 99.8)" in page.locator("#invertNote").inner_text()
+    page.locator('.chip[data-outfit="padded"]').click()
+    page.locator('.mchip[data-month="7"]').click()
+    page.wait_for_timeout(200)
+    assert "7월 패딩: AI 상위 10곳 중 0곳이 맞고 10곳은 다릅니다" == page.locator("#invertTitle").inner_text()
+    assert page.locator("#invertMiss li").count() == 10
+    assert "이 달에 패딩인 나라가 없습니다." in page.locator("#invertHidden").inner_text()
+    w.clean()
+    ctx.close()
+
+
+def test_watchlist_saves_compares_max_and_removes(browser, server):
+    ctx, page, w = open_page(browser, "/")
+    page.locator('.mchip[data-month="1"]').click()
+    page.wait_for_timeout(200)
+    first = page.locator("#rows li.crow").first
+    slug = first.get_attribute("data-slug")
+    btn = first.locator(".watchbtn")
+    assert btn.inner_text() == "관심 담기"
+    btn.click()
+    page.wait_for_timeout(200)
+    assert btn.inner_text() == "관심 담김"
+    assert btn.get_attribute("aria-pressed") == "true"
+    assert page.locator("#watchCount").inner_text() == "1/5"
+    assert page.locator("#watchList li.watchitem").count() == 1
+    cmp_text = page.locator("#watchList").inner_text()
+    assert "저장" in cmp_text and "→ 지금" in cmp_text and "(그대로)" in cmp_text and "1월" in cmp_text
+    assert "관심 나라에 담았습니다" in page.locator("#watchTopMsg").inner_text()
+    stored = page.evaluate("() => JSON.parse(localStorage.getItem('galdal.watch.v1'))")
+    assert len(stored) == 1 and stored[0]["slug"] == slug and stored[0]["month"] == 1
+    assert stored[0]["rank"] == int(first.locator(".ai-rank a").inner_text().replace("위", ""))
+
+    # 다시 열어도 남는다
+    page.reload(wait_until="networkidle")
+    page.wait_for_timeout(400)
+    assert page.locator("#watchList li.watchitem").count() == 1
+    assert page.locator("#watchCount").inner_text() == "1/5"
+    assert page.locator("#rows li.crow .watchbtn[aria-pressed='true']").count() == 1
+
+    # 최대 5곳까지
+    for i in range(1, 5):
+        page.locator("#rows li.crow").nth(i).locator(".watchbtn").click()
+        page.wait_for_timeout(80)
+    assert page.locator("#watchCount").inner_text() == "5/5"
+    page.locator("#rows li.crow").nth(5).locator(".watchbtn").click()
+    page.wait_for_timeout(120)
+    assert page.locator("#watchCount").inner_text() == "5/5"
+    assert page.locator("#watchList li.watchitem").count() == 5
+    assert "최대 5곳까지" in page.locator("#watchTopMsg").inner_text()
+    assert page.locator("#watchList").inner_text().count("→ 지금") == 10
+
+    # 빼기
+    page.locator("#watchList .watchdel").first.click()
+    page.wait_for_timeout(150)
+    assert page.locator("#watchCount").inner_text() == "4/5"
+    assert page.locator("#watchList li.watchitem").count() == 4
+    w.clean()
+    ctx.close()
+
+
+def test_watchlist_ics_download_is_next_monday_reminder(browser, server):
+    ctx, page, w = open_page(browser, "/")
+    page.locator("#rows li.crow").nth(0).locator(".watchbtn").click()
+    page.locator("#rows li.crow").nth(1).locator(".watchbtn").click()
+    page.wait_for_timeout(200)
+    link = page.locator("#watchIcs")
+    assert link.is_visible()
+    href = link.get_attribute("href")
+    assert href.startswith("data:text/calendar")
+    with page.expect_download() as dl:
+        link.click()
+    d = dl.value
+    assert d.suggested_filename == "galdal-watchlist.ics"
+    body = Path(d.path()).read_text(encoding="utf-8", errors="ignore")
+    assert "BEGIN:VCALENDAR" in body and "END:VCALENDAR" in body
+    assert "SUMMARY:갈 달 관심 나라 순위 확인 (2곳)" in body
+    assert "BEGIN:VALARM" in body and "TRIGGER:PT0M" in body
+    import re
+    assert re.search(r"DTSTART:\d{8}T230000Z", body)  # 월요일 08시 한국 시간 = 일요일 23시 UTC
+    assert "출처: GenRank.com" in body and "갈 달 https://kim006z.github.io/galdal/" in body
+    assert "관심 나라 2곳" in body
+    ctx.close()
+
+
+def test_watch_toggle_on_country_page(browser, server):
+    ctx, page, w = open_page(browser, "/c/태국/")
+    btn = page.locator("#watchCountry")
+    assert btn.inner_text() == "관심 담기"
+    btn.click()
+    page.wait_for_timeout(200)
+    assert btn.inner_text() == "관심 담김"
+    assert btn.get_attribute("aria-pressed") == "true"
+    assert "관심 나라에 담았습니다" in page.locator("#watchStatus").inner_text()
+    page.goto(BASE + "/", wait_until="networkidle")
+    page.wait_for_timeout(400)
+    assert page.locator("#watchList li.watchitem").count() == 1
+    assert "태국" in page.locator("#watchList").inner_text()
+    page.goto(BASE + "/c/태국/", wait_until="networkidle")
+    page.wait_for_timeout(300)
+    assert page.locator("#watchCountry").inner_text() == "관심 담김"
+    page.locator("#watchCountry").click()
+    page.wait_for_timeout(200)
+    assert page.locator("#watchCountry").inner_text() == "관심 담기"
+    w.clean()
+    ctx.close()
+
+
+def test_live_loading_text_and_4s_timeout_fallback_home(browser, server):
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+    page = ctx.new_page()
+    page.route("**/api.open-meteo.com/**", lambda route: None)  # 응답을 영영 주지 않는다
+    page.goto(BASE + "/", wait_until="domcontentloaded")
+    page.wait_for_timeout(300)
+    status = page.locator("#liveStatus")
+    assert status.is_visible()
+    assert status.inner_text() == "현재 기온을 불러오는 중…"
+    assert page.locator("#liveFail").is_hidden()
+    page.wait_for_timeout(4300)
+    assert status.is_hidden()
+    fail = page.locator("#liveFail")
+    assert fail.is_visible()
+    assert "4초 안에 응답이 없었습니다" in fail.inner_text()
+    assert "평년 기온만 보여 드립니다" in fail.inner_text()
+    assert page.locator("#rows li.crow").count() == 17  # 평년 목록은 그대로
+    assert page.locator("#resultTitle").inner_text().endswith("17곳")
+    ctx.close()
+
+
+def test_live_network_error_message_and_fallback(browser, server):
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+    page = ctx.new_page()
+    page.route("**/api.open-meteo.com/**", lambda route: route.abort())
+    page.goto(BASE + "/", wait_until="domcontentloaded")
+    page.wait_for_timeout(900)
+    fail = page.locator("#liveFail")
+    assert fail.is_visible()
+    assert "평년 기온만 보여 드립니다" in fail.inner_text()
+    assert "연결이 끊어졌거나 응답 오류" in fail.inner_text()
+    assert page.locator("#liveStatus").is_hidden()
+    assert page.locator("#rows li.crow").count() == 17
+    ctx.close()
+
+
+def test_live_timeout_on_month_and_country_pages(browser, server):
+    ctx = browser.new_context(viewport={"width": 1280, "height": 900})
+    page = ctx.new_page()
+    page.route("**/api.open-meteo.com/**", lambda route: None)
+    page.goto(BASE + "/m/1/", wait_until="domcontentloaded")
+    page.wait_for_timeout(300)
+    assert page.locator("#liveStatus").is_visible()
+    assert "현재 기온을 불러오는 중…" in page.locator("#liveStatus").inner_text()
+    page.wait_for_timeout(4300)
+    assert page.locator("#liveStatus").is_hidden()
+    assert page.locator("#liveFail").is_visible()
+    assert "4초 안에 응답이 없었습니다" in page.locator("#liveFail").inner_text()
+    assert page.locator("li.crow").count() == 44
+    page.goto(BASE + "/c/태국/", wait_until="domcontentloaded")
+    page.wait_for_timeout(300)
+    assert "현재 기온을 불러오는 중…" in page.locator("#nowHere").inner_text()
+    page.wait_for_timeout(4300)
+    assert "불러오지 못해 평년 기온만" in page.locator("#nowHere").inner_text()
+    assert page.locator("#liveFail").is_visible()
+    assert "4초 안에 응답이 없었습니다" in page.locator("#liveFail").inner_text()
+    ctx.close()
+
+
+def test_mobile_390_watchlist_and_invert_work(browser, server):
+    ctx, page, w = open_page(browser, "/", width=390, height=844)
+    page.locator('.mchip[data-month="1"]').click()
+    page.wait_for_timeout(200)
+    assert "1월 반팔" in page.locator("#invertTitle").inner_text()
+    page.locator("#rows li.crow").first.locator(".watchbtn").click()
+    page.wait_for_timeout(200)
+    assert page.locator("#watchCount").inner_text() == "1/5"
+    assert page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth") <= 1
+    w.clean()
+    ctx.close()
+
+
+def test_responsive_page_shows_numbers_and_no_overflow(browser, server):
+    ctx, page, w = open_page(browser, "/responsive/")
+    text = page.locator("main").inner_text()
+    assert "0px" in text and "가로 넘침" in text
+    assert "휴대폰 390px에서 목록 한 줄의 배치" in text
+    assert "grid-template-areas" in text
+    assert "명도 대비" in text and "15.27 : 1" in text
+    assert "galdal-sans.woff2" in text and "galdal-serif.woff2" in text
+    assert page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth") <= 1
+    w.clean()
     ctx.close()

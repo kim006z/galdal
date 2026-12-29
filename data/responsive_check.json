@@ -1,0 +1,221 @@
+{
+ "measured_at": "2026-12-29",
+ "browser": "Chromium (Playwright, headless)",
+ "widths": [
+  1920,
+  1440,
+  1280,
+  768,
+  390
+ ],
+ "routes": [
+  {
+   "path": "/",
+   "label": "처음 화면",
+   "overflow": {
+    "1920": 0,
+    "1440": 0,
+    "1280": 0,
+    "768": 0,
+    "390": 0
+   }
+  },
+  {
+   "path": "/m/1/",
+   "label": "월별 쪽",
+   "overflow": {
+    "1920": 0,
+    "1440": 0,
+    "1280": 0,
+    "768": 0,
+    "390": 0
+   }
+  },
+  {
+   "path": "/c/태국/",
+   "label": "나라 쪽",
+   "overflow": {
+    "1920": 0,
+    "1440": 0,
+    "1280": 0,
+    "768": 0,
+    "390": 0
+   }
+  },
+  {
+   "path": "/q/travel-countries-best-general-5/",
+   "label": "질문 쪽",
+   "overflow": {
+    "1920": 0,
+    "1440": 0,
+    "1280": 0,
+    "768": 0,
+    "390": 0
+   }
+  },
+  {
+   "path": "/how/",
+   "label": "방법 쪽",
+   "overflow": {
+    "1920": 0,
+    "1440": 0,
+    "1280": 0,
+    "768": 0,
+    "390": 0
+   }
+  },
+  {
+   "path": "/responsive/",
+   "label": "화면 점검 쪽",
+   "overflow": {
+    "1920": 0,
+    "1440": 0,
+    "1280": 0,
+    "768": 0,
+    "390": 0
+   }
+  }
+ ],
+ "fonts": [
+  {
+   "file": "galdal-sans.woff2",
+   "bytes": 58424
+  },
+  {
+   "file": "galdal-serif.woff2",
+   "bytes": 116064
+  }
+ ],
+ "home_weight": {
+  "html": 187172,
+  "css": 22161,
+  "js": 31612
+ },
+ "contrast": [
+  {
+   "label": "본문 글씨 (잉크 / 종이)",
+   "fg": "#1b1815",
+   "bg": "#f3eee2",
+   "use": "본문",
+   "min": 4.5,
+   "ratio": 15.27,
+   "pass": true
+  },
+  {
+   "label": "보조 글씨 (회색 / 종이)",
+   "fg": "#6c6456",
+   "bg": "#f3eee2",
+   "use": "보조 본문",
+   "min": 4.5,
+   "ratio": 5.05,
+   "pass": true
+  },
+  {
+   "label": "반팔 온도 숫자",
+   "fg": "#bd3f24",
+   "bg": "#f3eee2",
+   "use": "큰 글씨",
+   "min": 3.0,
+   "ratio": 4.65,
+   "pass": true
+  },
+  {
+   "label": "얇은 긴팔 온도 숫자",
+   "fg": "#a85f12",
+   "bg": "#f3eee2",
+   "use": "큰 글씨",
+   "min": 3.0,
+   "ratio": 4.21,
+   "pass": true
+  },
+  {
+   "label": "가디건·재킷 온도 숫자",
+   "fg": "#6f8737",
+   "bg": "#f3eee2",
+   "use": "큰 글씨",
+   "min": 3.0,
+   "ratio": 3.49,
+   "pass": true
+  },
+  {
+   "label": "코트 온도 숫자",
+   "fg": "#2f7289",
+   "bg": "#f3eee2",
+   "use": "큰 글씨",
+   "min": 3.0,
+   "ratio": 4.66,
+   "pass": true
+  },
+  {
+   "label": "패딩 온도 숫자",
+   "fg": "#27456c",
+   "bg": "#f3eee2",
+   "use": "큰 글씨",
+   "min": 3.0,
+   "ratio": 8.42,
+   "pass": true
+  },
+  {
+   "label": "반팔 꼬리표",
+   "fg": "#8c2c18",
+   "bg": "#f1d4c7",
+   "use": "본문",
+   "min": 4.5,
+   "ratio": 6.02,
+   "pass": true
+  },
+  {
+   "label": "얇은 긴팔 꼬리표",
+   "fg": "#824f0f",
+   "bg": "#f4e1c4",
+   "use": "본문",
+   "min": 4.5,
+   "ratio": 5.34,
+   "pass": true
+  },
+  {
+   "label": "가디건·재킷 꼬리표",
+   "fg": "#4b5d22",
+   "bg": "#e3e7c6",
+   "use": "본문",
+   "min": 4.5,
+   "ratio": 5.72,
+   "pass": true
+  },
+  {
+   "label": "코트 꼬리표",
+   "fg": "#1f5266",
+   "bg": "#d2e2e8",
+   "use": "본문",
+   "min": 4.5,
+   "ratio": 6.42,
+   "pass": true
+  },
+  {
+   "label": "패딩 꼬리표",
+   "fg": "#1b3357",
+   "bg": "#d3dae8",
+   "use": "본문",
+   "min": 4.5,
+   "ratio": 9.03,
+   "pass": true
+  },
+  {
+   "label": "눌린 단추 글씨 (종이 / 잉크)",
+   "fg": "#f3eee2",
+   "bg": "#1b1815",
+   "use": "본문",
+   "min": 4.5,
+   "ratio": 15.27,
+   "pass": true
+  }
+ ],
+ "mobile": {
+  "chead_display": "none",
+  "crow_columns": "41.5938px 159.469px 132.938px",
+  "crow_areas": "\"rank who temp\" \"rank rain why\" \"rank now why\"",
+  "body_font": "16px",
+  "main_padding": "18px",
+  "crow_width": 354
+ }
+}

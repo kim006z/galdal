@@ -12,6 +12,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 from countries import COUNTRIES, OUTFITS, outfit_for, round_half  # noqa: E402
 from build_data import comfort_score, month_rain_days  # noqa: E402
+from build_site import inversion, winter_scorecard  # noqa: E402
 
 SNAP = json.loads((ROOT / "data" / "snapshot.json").read_text(encoding="utf-8"))
 COUNTRIES_DATA = SNAP["countries"]
@@ -271,3 +272,60 @@ def test_lookup_unknown_country_is_absent(slug):
         assert slug not in BY_SLUG
     else:
         assert slug in BY_SLUG
+
+
+# ---- V3: 새 도구의 수치를 고정한다 ----
+
+
+def test_winter_scorecard_per_model_facts():
+    sc = winter_scorecard(SNAP)
+    assert sc["question"]["slug"] == "travel-countries-best-general-5"
+    assert sc["warm_total"] == 11
+    assert sc["total_hit"] == 31 and sc["total_named"] == 38
+    rows = sc["rows"]
+    assert [r["name"] for r in rows] == [
+        "GPT-6 Luna", "네이버 AI 탭", "네이버 AI 브리핑", "Gemini 3.5 Flash-Lite", "Claude Haiku 5.5", "구글 AI 개요",
+    ]
+    by_name = {r["name"]: r for r in rows}
+    assert (by_name["GPT-6 Luna"]["named"], by_name["GPT-6 Luna"]["hit"]) == (5, 5)
+    assert (by_name["네이버 AI 탭"]["named"], by_name["네이버 AI 탭"]["hit"]) == (4, 4)
+    assert (by_name["네이버 AI 브리핑"]["named"], by_name["네이버 AI 브리핑"]["hit"]) == (5, 4)
+    assert (by_name["Gemini 3.5 Flash-Lite"]["named"], by_name["Gemini 3.5 Flash-Lite"]["hit"]) == (5, 4)
+    assert (by_name["Claude Haiku 5.5"]["named"], by_name["Claude Haiku 5.5"]["hit"]) == (9, 7)
+    assert (by_name["구글 AI 개요"]["named"], by_name["구글 AI 개요"]["hit"]) == (10, 7)
+    assert round(by_name["GPT-6 Luna"]["rate"]) == 100
+    assert round(by_name["Claude Haiku 5.5"]["rate"]) == 78
+    assert round(by_name["구글 AI 개요"]["rate"]) == 70
+    assert abs(by_name["GPT-6 Luna"]["avg"] - 30.04) < 1e-9
+    assert abs(by_name["구글 AI 개요"]["avg"] - 26.15) < 1e-9
+    assert [m["name"] for m in by_name["Claude Haiku 5.5"]["miss"]] == ["대만", "일본"]
+    assert [m["name"] for m in by_name["구글 AI 개요"]["miss"]] == ["대만", "뉴질랜드", "일본"]
+    assert [m["name"] for m in by_name["GPT-6 Luna"]["miss"]] == []
+    assert by_name["GPT-6 Luna"]["missed_warm"] == 6
+    assert by_name["Claude Haiku 5.5"]["missed_warm"] == 4
+    assert by_name["구글 AI 개요"]["missed_warm"] == 4
+    # 성적표의 근거는 스냅샷의 per_model 뿐이다
+    winter = QUESTION_BY_SLUG["travel-countries-best-general-5"]
+    assert sum(r["named"] for r in rows) == sum(it["models_named"] for it in winter["items"])
+
+
+def test_inversion_january_tee_facts():
+    inv = inversion(COUNTRIES_DATA, 1, "tee")
+    assert inv["top10_fit"] == 6
+    assert [c["name"] for c in inv["top10_miss"]] == ["일본", "이탈리아", "대만", "스페인"]
+    assert [c["genrank"]["rank"] for c in inv["top10_miss"]] == [1, 4, 5, 8]
+    assert [c["name"] for c in inv["hidden"]] == ["아랍에미리트", "라오스", "인도"]
+    assert [round(c["climate"]["months"][0]["score"], 1) for c in inv["hidden"]] == [99.8, 94.6, 91.5]
+    assert inv["pool"] == 17
+
+
+def test_inversion_december_tee_and_empty_case():
+    inv = inversion(COUNTRIES_DATA, 12, "tee")
+    assert inv["top10_fit"] == 6
+    assert [c["name"] for c in inv["hidden"]] == ["아랍에미리트", "라오스", "쿠바"]
+    assert [round(c["climate"]["months"][11]["score"], 1) for c in inv["hidden"]] == [96.3, 94.6, 90.4]
+    empty = inversion(COUNTRIES_DATA, 7, "padded")
+    assert empty["top10_fit"] == 0 and empty["pool"] == 0 and empty["hidden"] == []
+    dry = inversion(COUNTRIES_DATA, 1, "tee", dry=True)
+    assert dry["pool"] == 8
+    assert [c["name"] for c in dry["hidden"]] == ["아랍에미리트", "라오스", "인도"]

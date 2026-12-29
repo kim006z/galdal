@@ -19,7 +19,7 @@
   --rule: #d6ccb7;
   --rule-dark: #b7ab92;
   --tee: #bd3f24;
-  --long: #c8781f;
+  --long: #a85f12;
   --jacket: #6f8737;
   --coat: #2f7289;
   --padded: #27456c;
@@ -38,6 +38,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 html { background: var(--paper); }
 
@@ -222,6 +223,71 @@ main { max-width: 1120px; margin: 0 auto; padding: 0 28px 40px; }
 
 section.found, section.season, section.matrix, section.questions, section.next, section.group { padding: 40px 0 8px; border-top: 1px solid var(--rule); margin-top: 34px; }
 .found h2, .season h2, .matrix h2, .questions h2, .next h2 { font-family: var(--serif); font-size: clamp(1.5rem, 2.7vw, 2.15rem); line-height: 1.3; margin: 0 0 10px; }
+
+/* ---------- AI 6곳 겨울 감각 성적표 ---------- */
+
+.score, .invert, .watch { padding: 34px 0 10px; border-top: 1px solid var(--rule); margin-top: 30px; }
+.score h2, .invert h2, .watch h2 { font-family: var(--serif); font-size: clamp(1.5rem, 2.7vw, 2.15rem); line-height: 1.3; margin: 0 0 10px; }
+.scoretable td, .scoretable th { vertical-align: baseline; }
+.ssub { display: block; font-size: 0.78rem; color: var(--muted); font-weight: 400; line-height: 1.45; }
+.sname strong { font-family: var(--serif); font-size: 1.1rem; }
+.ratebar { display: inline-block; width: 4.4rem; height: 8px; background: var(--rule); border-radius: 2px; vertical-align: middle; margin-right: 8px; overflow: hidden; }
+.ratefill { display: block; height: 100%; background: var(--ink); }
+.scoretable td.rate { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.scoretable td.smiss { font-size: 0.86rem; line-height: 1.55; }
+.scoretable td.sgone { white-space: nowrap; }
+.scoretable .band-tee, .scoretable .band-long, .scoretable .band-jacket, .scoretable .band-coat, .scoretable .band-padded { font-weight: 700; }
+
+/* ---------- AI 순위 역전 검산 ---------- */
+
+.invertcols { margin-top: 4px; }
+.invertcols h3 { font-family: var(--serif); font-size: 1.16rem; margin: 0 0 6px; }
+.invertcols h3 .muted { font-family: var(--sans); font-size: 0.76rem; font-weight: 400; }
+.invertlist { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--ink); }
+.invertlist li { padding: 8px 0 7px; border-bottom: 1px solid var(--rule); font-size: 0.92rem; line-height: 1.6; }
+.invertlist .irank { display: inline-block; min-width: 2.3rem; color: var(--muted); font-size: 0.82rem; font-variant-numeric: tabular-nums; }
+.invertlist .city { font-size: 0.8rem; }
+.invertlist a { font-family: var(--serif); font-weight: 700; font-size: 1.02rem; text-decoration: none; }
+.invertlist a:hover { text-decoration: underline; }
+
+/* ---------- 내 관심 나라 추적함 ---------- */
+
+.watchlist { list-style: none; padding: 0; margin: 8px 0 0; border-top: 1.5px solid var(--ink); }
+.watchitem { display: grid; grid-template-columns: 1fr auto; gap: 2px 14px; padding: 10px 0 9px; border-bottom: 1px solid var(--rule); }
+.watchitem .wtop { font-size: 1.05rem; }
+.watchitem .cname { font-size: 1.2rem; }
+.watchitem .wcmp { grid-column: 1; font-size: 0.84rem; color: var(--muted); line-height: 1.55; font-variant-numeric: tabular-nums; }
+.watchitem .wrank { color: var(--ink); }
+.watchdel { grid-column: 2; grid-row: 1 / span 2; align-self: center; font: inherit; font-size: 0.8rem; color: var(--muted); background: transparent; border: 1px solid var(--rule-dark); border-radius: 3px; padding: 4px 10px 3px; cursor: pointer; }
+.watchdel:hover { color: var(--ink); border-color: var(--ink); }
+.watchmsg { margin: 10px 0 0; font-size: 0.86rem; color: var(--ink); min-height: 0; }
+.watchmsg:empty { display: none; }
+.watch-actions { margin: 12px 0 0; }
+.icsbtn { display: inline-block; font-size: 0.9rem; padding: 7px 12px 6px; border: 1px solid var(--ink); border-radius: 3px; text-decoration: none; }
+.icsbtn:hover { background: var(--ink); color: var(--paper); }
+.watchhere { margin: 12px 0 0; font-size: 0.88rem; }
+.watchbtn { display: inline-block; font: inherit; font-size: 0.74rem; line-height: 1.3; color: var(--muted); background: transparent; border: 1px solid var(--rule-dark); border-radius: 3px; padding: 2px 7px 1px; margin-top: 4px; cursor: pointer; align-self: flex-start; }
+.watchbtn:hover { color: var(--ink); border-color: var(--ink); }
+.watchbtn[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.livestatus { margin: -6px 0 10px; font-size: 0.82rem; color: var(--muted); }
+.page .livestatus { margin: 4px 0 8px; }
+
+/* ---------- 화면 점검 쪽 ---------- */
+
+.resp .mobiledemo { display: grid; grid-template-columns: 2.6rem 1fr auto; grid-template-areas: "rank who temp" "rank rain why" "rank now why"; gap: 2px 10px; max-width: 390px; padding: 12px 10px 11px; border: 1px solid var(--rule-dark); border-radius: 3px; background: var(--paper-2); font-size: 0.82rem; margin: 12px 0 8px; }
+.resp .md-rank { grid-area: rank; color: var(--muted); }
+.resp .md-who { grid-area: who; display: flex; flex-direction: column; line-height: 1.35; }
+.resp .md-who strong { font-family: var(--serif); font-size: 1.2rem; }
+.resp .md-btn { font-size: 0.72rem; color: var(--muted); border: 1px solid var(--rule-dark); border-radius: 3px; padding: 1px 6px; margin-top: 3px; align-self: flex-start; }
+.resp .md-temp { grid-area: temp; justify-self: end; }
+.resp .md-temp strong { font-size: 1.25rem; }
+.resp .md-rain { grid-area: rain; color: var(--muted); }
+.resp .md-why { grid-area: why; text-align: right; color: var(--muted); }
+.resp .md-now { grid-area: now; }
+.rshot { margin: 18px 0 8px; }
+.rshot img { display: block; max-width: 100%; height: auto; border: 1px solid var(--rule-dark); }
+.rshot-m img { max-width: min(390px, 100%); }
+.rshot figcaption { font-size: 0.82rem; color: var(--muted); margin-top: 6px; }
 .found-lede, .matrix-lede { max-width: 50rem; margin: 0 0 16px; }
 .tablewrap { overflow-x: auto; }
 table { border-collapse: collapse; font-size: 0.92rem; }
@@ -381,6 +447,20 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
   .temp strong { font-size: 1.25rem; }
 
   .twocol { grid-template-columns: 1fr; gap: 24px; }
+  .scoretable thead { display: none; }
+  .scoretable, .scoretable tbody { display: block; }
+  .scoretable tr { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "name rate" "sfit sfit" "smiss smiss" "sgone sgone"; gap: 1px 10px; padding: 9px 0 8px; border-bottom: 1px solid var(--rule); }
+  .scoretable td { display: block; border: none; padding: 0; white-space: normal; text-align: left; }
+  .scoretable td.sname { grid-area: name; }
+  .scoretable td.rate { grid-area: rate; justify-self: end; }
+  .scoretable td.num.sfit { grid-area: sfit; text-align: left; font-size: 0.82rem; color: var(--muted); }
+  .scoretable td.smiss { grid-area: smiss; font-size: 0.84rem; }
+  .scoretable td.num.sgone { display: block; grid-area: sgone; text-align: left; font-size: 0.78rem; color: var(--muted); }
+  .scoretable td.num.sgone::before { content: attr(data-label) " "; }
+  .scoretable td.sfit::before, .scoretable td.smiss::before { content: attr(data-label) " "; color: var(--muted); }
+  .scoretable td.smiss::before { display: block; font-size: 0.72rem; }
+  .ratebar { width: 3.2rem; }
+  .invertlist li { font-size: 0.9rem; }
   .qrow { flex-wrap: wrap; gap: 2px 12px; }
   .qlabel { width: auto; }
   .qtext { flex: 1 1 100%; order: 3; }

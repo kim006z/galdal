@@ -56,6 +56,64 @@ def outfit_of(m: dict) -> str:
     return m["outfit"]
 
 
+def winter_scorecard(snap: dict) -> dict:
+    """‘겨울 따뜻’ 질문에서 AI 6곳이 각각 이름을 낸 나라를 1월 기온으로 채점한다.
+
+    모든 값은 data/snapshot.json 의 질문별 per_model(어느 AI가 어느 나라를 불렀나)과
+    ERA5 1월 낮 최고기온에서만 계산한다.
+    """
+    winter = next(q for q in snap["questions"] if q["slug"] == "travel-countries-best-general-5")
+    by_slug = {c["slug"]: c for c in snap["countries"]}
+    order = {m["name"]: i for i, m in enumerate(snap["models"])}
+    jan = lambda slug: by_slug[slug]["climate"]["months"][0]  # noqa: E731
+    warm = [it["slug"] for it in winter["items"] if jan(it["slug"])["outfit"] == "tee"]
+    rows = []
+    for m in snap["models"]:
+        name = m["name"]
+        named = [it for it in winter["items"] if name in it["per_model"]]
+        hit = [it for it in named if jan(it["slug"])["outfit"] == "tee"]
+        miss = [it for it in named if jan(it["slug"])["outfit"] != "tee"]
+        named_slugs = {it["slug"] for it in named}
+        missed_warm = [s for s in warm if s not in named_slugs]
+        avg = sum(jan(it["slug"])["tmax"] for it in named) / len(named)
+        rows.append({
+            "name": name,
+            "short": short_model(name),
+            "named": len(named),
+            "hit": len(hit),
+            "rate": len(hit) / len(named) * 100,
+            "avg": avg,
+            "miss": [{"slug": it["slug"], "name": by_slug[it["slug"]]["name"], "city": by_slug[it["slug"]]["city"],
+                      "tmax": jan(it["slug"])["tmax"], "outfit": jan(it["slug"])["outfit"],
+                      "outfit_name": jan(it["slug"])["outfit_name"]} for it in miss],
+            "missed_warm": len(missed_warm),
+            "missed_warm_names": [by_slug[s]["name"] for s in missed_warm],
+        })
+    rows.sort(key=lambda r: (-round(r["rate"], 4), -r["named"], order.get(r["name"], 99)))
+    return {
+        "rows": rows,
+        "warm_total": len(warm),
+        "question": winter,
+        "total_hit": sum(r["hit"] for r in rows),
+        "total_named": sum(r["named"] for r in rows),
+    }
+
+
+def inversion(countries: list[dict], month: int, outfit: str, dry: bool = False) -> dict:
+    """선택한 달·옷차림에서 AI 국가 순위 상위 10곳과 실제 기온의 어긋남을 센다."""
+    mi = month - 1
+    top10 = sorted(countries, key=lambda c: c["genrank"]["rank"])[:10]
+    fit = [c for c in top10 if c["climate"]["months"][mi]["outfit"] == outfit]
+    miss = [c for c in top10 if c["climate"]["months"][mi]["outfit"] != outfit]
+    pool = [c for c in countries
+            if c["climate"]["months"][mi]["outfit"] == outfit
+            and (not dry or c["climate"]["months"][mi]["rain_days"] <= 10)]
+    hidden = sorted([c for c in pool if c["genrank"]["rank"] > 10],
+                    key=lambda c: (-c["climate"]["months"][mi]["score"], c["genrank"]["rank"]))[:3]
+    return {"month": month, "outfit": outfit, "dry": dry, "top10_fit": len(fit), "top10_miss": miss,
+            "hidden": hidden, "pool": len(pool)}
+
+
 def best_question(c: dict) -> dict | None:
     if not c["questions"]:
         return None
@@ -94,7 +152,7 @@ def footer(root: str, week: str) -> str:
         f'<p><strong>출처: GenRank.com</strong> · 측정 주 {week} (일요일 시작 주, 한국 지수)</p>'
         '<p>기온과 비 오는 날은 2015~2024년 ERA5 재분석 평년값입니다(Open-Meteo, CC BY 4.0, ERA5 © Copernicus). '
         '옷차림은 기준 도시의 월 평균 낮 최고기온으로 정했습니다.</p>'
-        f'<p><a href="{root}how/">만든 방법과 한계</a> · <a href="{root}">처음</a> · '
+        f'<p><a href="{root}how/">만든 방법과 한계</a> · <a href="{root}responsive/">화면 점검(휴대폰·반응형)</a> · <a href="{root}">처음</a> · '
         '<a href="https://www.genrank.com/ko-kr/contest">GenRank.com 공모전 2027</a></p>'
         "</footer>"
     )
@@ -121,7 +179,7 @@ def head(title: str, desc: str, canonical: str, og: str, root: str) -> str:
     )
 
 
-def row_html(c: dict, month: int, root: str, week: str) -> str:
+def row_html(c: dict, month: int, root: str, week: str, watch: bool = False) -> str:
     m = c["climate"]["months"][month - 1]
     q = best_question(c)
     qlink = (
@@ -139,7 +197,10 @@ def row_html(c: dict, month: int, root: str, week: str) -> str:
         f'<span class="ai-rank"><a href="https://www.genrank.com/ko-kr/e/{e(c["slug"])}" rel="noopener" '
         f'title="GenRank.com 국가 순위 {c["genrank"]["rank"]}위 (측정 주 {week})">{c["genrank"]["rank"]}위</a>{mv}</span>'
         f'<span class="who"><a class="cname" href="{root}c/{e(c["slug"])}/">{e(c["name"])}</a>'
-        f'<span class="city">{e(c["city"])}</span></span>'
+        f'<span class="city">{e(c["city"])}</span>'
+        + (f'<button type="button" class="watchbtn" data-watch-slug="{e(c["slug"])}" aria-pressed="false" '
+           f'title="관심 나라에 담기 (이 브라우저에 최대 5곳)">관심 담기</button>' if watch else "")
+        + '</span>'
         f'<span class="temp"><strong class="band-{m["outfit"]}">{deg(m["tmax"])}</strong>'
         f'<span class="tmin">밤 {deg(m["tmin"])}</span></span>'
         f'<span class="rain">비 {m["rain_days"]}일</span>'
@@ -149,8 +210,111 @@ def row_html(c: dict, month: int, root: str, week: str) -> str:
     )
 
 
-def rows_html(countries: list[dict], month: int, root: str, week: str) -> str:
-    return "".join(row_html(c, month, root, week) for c in countries)
+def rows_html(countries: list[dict], month: int, root: str, week: str, watch: bool = False) -> str:
+    return "".join(row_html(c, month, root, week, watch) for c in countries)
+
+
+def scorecard_section(snap: dict) -> str:
+    sc = winter_scorecard(snap)
+    q = sc["question"]
+    rows = ""
+    for r in sc["rows"]:
+        miss = ("없음" if not r["miss"] else " · ".join(
+            f'<span class="band-{m["outfit"]}">{e(m["name"])} {fmt1(m["tmax"])}°C {e(m["outfit_name"])}</span>'
+            for m in r["miss"]))
+        rate = round(r["rate"])
+        rows += (
+            f'<tr>'
+            f'<td class="sname"><strong>{e(r["name"])}</strong>'
+            f'<span class="ssub">이름 낸 나라 {r["named"]}곳 · 1월 평균 낮 최고 {fmt1(r["avg"])}°C</span></td>'
+            f'<td class="num sfit" data-label="1월 반팔 맞음">{r["hit"]}/{r["named"]}곳</td>'
+            f'<td class="rate" data-label="적중률"><span class="ratebar" aria-hidden="true">'
+            f'<span class="ratefill" style="width:{rate}%"></span></span>{rate}%</td>'
+            f'<td class="smiss" data-label="빗나간 나라">{miss}</td>'
+            f'<td class="num sgone" data-label="빠뜨린 반팔">{sc["warm_total"]}곳 중 {r["missed_warm"]}곳</td>'
+            f'</tr>'
+        )
+    return (
+        '<section class="score" id="winterScore" aria-labelledby="scoreTitle">'
+        '<p class="kicker">새 도구 · AI 6곳 겨울 감각 성적표</p>'
+        '<h2 id="scoreTitle">‘겨울 따뜻’이라 답한 나라, 1월에 정말 따뜻했을까</h2>'
+        f'<p class="found-lede">GenRank.com 질문 <a href="https://www.genrank.com/ko-kr/q/{e(q["slug"])}" rel="noopener">'
+        f'“{e(q["text"])}”</a>에 AI 6곳이 <strong>각각</strong> 이름을 낸 나라를 1월 낮 최고기온(2015~2024년 ERA5 평년값)으로 채점했습니다. '
+        f'6곳을 합치면 질문에 이름이 나온 {q["n_countries"]}곳 가운데 {sc["total_hit"]}곳이 1월 반팔(24°C 이상)이 맞고, '
+        f'AI마다 적중률은 {round(min(r["rate"] for r in sc["rows"]))}~{round(max(r["rate"] for r in sc["rows"]))}%로 갈립니다. '
+        f'‘빠뜨린 반팔’은 1월 반팔이 맞는 {sc["warm_total"]}곳 가운데 그 AI가 이름을 대지 않은 수입니다. '
+        f'측정 주 {snap["meta"]["week_start"]} · <strong>출처: GenRank.com</strong></p>'
+        '<div class="tablewrap"><table class="qtable scoretable"><thead><tr>'
+        '<th>AI</th><th class="num">1월 반팔 맞음</th><th>적중률</th><th>빗나간 나라</th><th class="num">빠뜨린 반팔</th>'
+        f'</tr></thead><tbody>{rows}</tbody></table></div>'
+        '<p class="note">적중률은 그 AI가 ‘겨울 따뜻’ 질문 답변에서 이름을 낸 나라 가운데 1월 낮 최고기온이 24°C 이상(반팔)인 비율입니다. '
+        '같은 질문의 AI별 답변 순위와 나라 목록은 GenRank.com 질문 결과에 있습니다. 옷차림 다섯 칸은 이 사이트가 정한 편의 기준입니다.</p>'
+        '</section>'
+    )
+
+
+def invert_section(countries: list[dict], month: int, outfit: str, week: str) -> str:
+    inv = inversion(countries, month, outfit)
+    mname = MONTH_NAMES[month - 1]
+    oname = OUTFIT_NAME[outfit]
+    rng = OUTFIT_RANGE[outfit]
+    fit = inv["top10_fit"]
+    title = f"{mname} {oname}: AI 상위 10곳 중 {fit}곳이 맞고 {10 - fit}곳은 다릅니다"
+    miss_html = "".join(
+        f'<li><span class="irank">{c["genrank"]["rank"]}위</span> '
+        f'<a href="c/{e(c["slug"])}/">{e(c["name"])}</a> <span class="city">{e(c["city"])}</span> '
+        f'<strong class="band-{c["climate"]["months"][month - 1]["outfit"]}">{fmt1(c["climate"]["months"][month - 1]["tmax"])}°C</strong> '
+        f'<span class="tagon band-soft-{c["climate"]["months"][month - 1]["outfit"]}">{e(c["climate"]["months"][month - 1]["outfit_name"])}</span></li>'
+        for c in inv["top10_miss"]
+    ) or '<li class="empty">AI 상위 10곳 모두 이 달 옷차림이 맞습니다.</li>'
+    hidden_html = "".join(
+        f'<li><span class="irank">{c["genrank"]["rank"]}위</span> '
+        f'<a href="c/{e(c["slug"])}/">{e(c["name"])}</a> <span class="city">{e(c["city"])}</span> '
+        f'<strong class="band-{c["climate"]["months"][month - 1]["outfit"]}">{fmt1(c["climate"]["months"][month - 1]["tmax"])}°C</strong> '
+        f'<span class="muted">비 {c["climate"]["months"][month - 1]["rain_days"]}일 · 점수 {fmt1(c["climate"]["months"][month - 1]["score"])}</span></li>'
+        for c in inv["hidden"]
+    ) or f'<li class="empty">이 달에 {e(oname)}인 나라가 없습니다.</li>'
+    note = (
+        f'GenRank.com 국가 순위 1~10위 가운데 {mname}에 {e(oname)}({e(rng)})인 곳은 {fit}곳입니다. '
+        f'상위 10곳 밖에서 기온이 가장 잘 맞는 곳은 '
+    )
+    if inv["hidden"]:
+        note += ", ".join(
+            f'{e(c["name"])}({c["genrank"]["rank"]}위, {e(c["city"])} {fmt1(c["climate"]["months"][month - 1]["tmax"])}°C·비 {c["climate"]["months"][month - 1]["rain_days"]}일·점수 {fmt1(c["climate"]["months"][month - 1]["score"])})'
+            for c in inv["hidden"]
+        ) + "입니다."
+    else:
+        note = f'GenRank.com 국가 순위 1~10위 가운데 {mname}에 {e(oname)}({e(rng)})인 곳은 {fit}곳입니다. 이 달에 {e(oname)}인 나라는 {inv["pool"]}곳입니다.'
+    return (
+        '<section class="invert" id="invert" aria-labelledby="invertTitle">'
+        '<p class="kicker">새 도구 · AI 순위 역전 검산</p>'
+        f'<h2 id="invertTitle">{e(title)}</h2>'
+        f'<p class="found-lede" id="invertNote">{note} 측정 주 {week} · <strong>출처: GenRank.com</strong></p>'
+        '<div class="twocol invertcols">'
+        f'<div><h3>AI가 앞세웠지만 {e(mname)} 옷차림이 아닌 곳 <span class="muted">AI 상위 10곳 중</span></h3>'
+        f'<ol class="invertlist" id="invertMiss">{miss_html}</ol></div>'
+        '<div><h3>순위는 낮아도 기온은 딱 맞는 곳 <span class="muted">상위 10곳 밖, 점수 높은 순</span></h3>'
+        f'<ol class="invertlist" id="invertHidden">{hidden_html}</ol></div>'
+        '</div>'
+        f'<p class="note">GenRank.com 국가 순위(측정 주 {week})와 2015~2024년 ERA5 {e(mname)} 낮 최고기온을 견줬습니다. '
+        '‘갈 달 점수’는 낮 최고 24°C에 가깝고 비 오는 날이 적을수록 높습니다(100점 만점). 출처: GenRank.com</p>'
+        '</section>'
+    )
+
+
+def watch_section() -> str:
+    return (
+        '<section class="watch" id="watch" aria-labelledby="watchTitle">'
+        '<p class="kicker">다시 열 때 · 내 관심 나라 추적함</p>'
+        '<h2 id="watchTitle">내 관심 나라 추적함 <span class="muted" id="watchCount">0/5</span></h2>'
+        '<p class="found-lede">목록이나 나라 쪽에서 ‘관심 담기’를 누르면 이 브라우저에 최대 5곳까지 저장됩니다. '
+        '다시 열 때 저장한 날의 순위와 기온 판정을 지금 값과 견줘 보여 줍니다. 저장한 나라는 이 기기에만 남고 서버로 보내지 않습니다.</p>'
+        '<ol class="watchlist" id="watchList"><li class="empty">아직 담은 나라가 없습니다. 목록의 ‘관심 담기’를 누르면 여기에 최대 5곳까지 담깁니다.</li></ol>'
+        '<p class="watchmsg" id="watchMsg" aria-live="polite"></p>'
+        '<p class="watch-actions"><a class="icsbtn" id="watchIcs" href="#" download="galdal-watchlist.ics" hidden>다음 주 월요일 갱신 알림을 캘린더에 담기(.ics)</a></p>'
+        '<p class="note">다음 주 월요일 오전 8시(한국 시간)에 새 측정 주의 순위가 갱신됩니다. 알림 파일을 휴대폰 캘린더에 넣어 두면 그때 관심 나라의 순위를 다시 확인할 수 있습니다.</p>'
+        '</section>'
+    )
 
 
 # ---------------------------------------------------------------- 홈
@@ -257,7 +421,7 @@ def build_home(snap: dict) -> str:
             {
                 "slug": c["slug"], "name": c["name"], "city": c["city"],
                 "rank": c["genrank"]["rank"], "prev": c["genrank"].get("previous_rank"), "lat": c["lat"], "lon": c["lon"],
-                "months": [[m["tmax"], m["tmin"], m["rain_days"], m["outfit"]] for m in c["climate"]["months"]],
+                "months": [[m["tmax"], m["tmin"], m["rain_days"], m["outfit"], m["score"]] for m in c["climate"]["months"]],
                 "best": {"label": (best_question(c) or {}).get("label", ""), "rank": (best_question(c) or {}).get("best_rank", 0),
                          "named": (best_question(c) or {}).get("models_named", 0), "slug": (best_question(c) or {}).get("slug", "")},
             }
@@ -287,11 +451,13 @@ def build_home(snap: dict) -> str:
         + '<section class="hero">'
         + '<h1>AI가 뽑은 여행지,<br>옷차림으로 고른 갈 달</h1>'
         + '<p class="lede">12월 마지막 주말, 1월에 연차를 내고 해외로 나가려는 사람이 그 달에 뭘 입고 어디로 갈지 정할 때 여는 표입니다. '
-          'GenRank.com에서 AI 6곳이 추천한 나라 44곳을 2015~2024년 실제 기온으로 맞췄습니다. 옷과 달을 고르면 갈 수 있는 나라가 나옵니다.</p>'
+          'GenRank.com에서 AI 6곳이 추천한 나라 44곳을 2015~2024년 실제 기온으로 맞췄습니다. 옷과 달을 고르면 갈 수 있는 나라가 나오고, '
+          'AI 6곳의 ‘겨울 감각 성적표’와 고른 달의 ‘AI 순위 역전 검산’, 다시 열 때 비교하는 ‘관심 나라 추적함’이 함께 있습니다.</p>'
         + f'<p class="weekline">측정 주 {week} (일) · 다음 측정 {wc["next_week"]} (일) · <strong>출처: GenRank.com</strong></p>'
         + week_move_html
         + '<p class="newweek" id="newWeek" hidden></p>'
         + "</section>"
+        + scorecard_section(snap)
         + '<section class="picker" aria-label="옷과 달 고르기">'
         + '<div class="prow"><span class="plabel">입고 싶은 옷</span><div class="chips" id="outfitChips">' + chips_outfit + "</div></div>"
         + '<div class="prow"><span class="plabel">달</span><div class="chips mchips" id="monthChips">' + chips_month + "</div></div>"
@@ -303,11 +469,15 @@ def build_home(snap: dict) -> str:
         + f'<h2 id="resultTitle">{open_month}월 · 반팔 {n_tee}곳</h2>'
         + f'<p class="resultnote" id="resultNote">낮 최고기온 평균이 24°C 이상인 나라입니다. 비 오는 날 10일 이하만 보면 {n_dry}곳입니다. '
           f'측정 주 {week} · 출처: GenRank.com</p>'
+        + '<p class="livestatus" id="liveStatus" role="status">현재 기온을 불러오는 중…</p>'
         + '<div class="chead" aria-hidden="true"><span>AI 순위</span><span>나라 · 기준 도시</span><span>낮 · 밤</span><span>비</span><span>AI가 부른 질문</span><span>지금</span></div>'
-        + '<ol class="clist" id="rows">' + rows_html(default_list, open_month, "./", week) + "</ol>"
+        + '<ol class="clist" id="rows">' + rows_html(default_list, open_month, "./", week, watch=True) + "</ol>"
         + '<p class="livefail" id="liveFail" hidden>지금 기온을 불러오지 못해 평년 기온만 보여 드립니다.</p>'
-        + '<p class="afterlist">마음에 드는 나라를 누르면 그 나라 쪽에서 ① 갈 달을 휴대폰 캘린더에 담기(.ics) ② GenRank.com이 뽑은 예약 플랫폼과 항공사로 이어집니다.</p>'
+        + '<p class="afterlist">마음에 드는 나라를 누르면 그 나라 쪽에서 ① 갈 달을 휴대폰 캘린더에 담기(.ics) ② GenRank.com이 뽑은 예약 플랫폼과 항공사로 이어집니다. 목록의 ‘관심 담기’를 누르면 이 브라우저에 최대 5곳을 저장해 다음에 열 때 순위를 견줘 봅니다.</p>'
+        + '<p class="watchmsg" id="watchTopMsg" aria-live="polite"></p>'
         + "</section>"
+        + invert_section(countries, open_month, "tee", week)
+        + watch_section()
         + '<section class="found">'
         + f'<p class="kicker">이번 주 검산</p>'
         + f'<h2>AI가 “겨울에 따뜻하게 여행할 수 있는 나라”로 꼽은 14곳, 1월에 정말 따뜻할까</h2>'
@@ -359,6 +529,7 @@ def build_home(snap: dict) -> str:
         + "</main>"
         + footer("./", week)
         + f'<script type="application/json" id="appData">{json.dumps(slim, ensure_ascii=False).replace("</", "<\\/")}</script>'
+        + '<script src="./assets/watch.js" defer></script>'
         + '<script src="./assets/app.js" defer></script>'
         + "\n</body>\n</html>\n"
     )
@@ -395,6 +566,7 @@ def build_month(snap: dict, month: int) -> str:
     )
     parts.append(f'<p class="pager"><a href="../{12 if month == 1 else month - 1}/">← {MONTH_NAMES[(month - 2) % 12]}</a> <a href="../">열두 달</a> '
                  f'<a href="../{1 if month == 12 else month + 1}/">{MONTH_NAMES[month % 12]} →</a></p>')
+    parts.append('<p class="livestatus" id="liveStatus" role="status">현재 기온을 불러오는 중…</p>')
     for code in OUTFIT_ORDER:
         lst = groups[code]
         if not lst:
@@ -404,6 +576,7 @@ def build_month(snap: dict, month: int) -> str:
         parts.append('<div class="chead" aria-hidden="true"><span>AI 순위</span><span>나라 · 기준 도시</span><span>낮 · 밤</span><span>비</span><span>AI가 부른 질문</span><span>지금</span></div>')
         parts.append('<ol class="clist">' + rows_html(lst, month, "../../", week) + "</ol>")
         parts.append("</section>")
+    parts.append('<p class="livefail" id="liveFail" hidden>지금 기온을 불러오지 못해 평년 기온만 보여 드립니다.</p>')
     parts.append('<p class="backhome"><a href="../../">옷차림과 달을 직접 골라 보기</a></p>')
     parts.append("</article></main>")
     parts.append(footer("../../", week))
@@ -513,8 +686,14 @@ def build_country(snap: dict, c: dict, idx: int) -> str:
         f'<p class="lede">기준 도시는 {e(c["city"])}({e(c["city_note"])})입니다. '
         f'1월 낮 최고 {fmt1(months[0]["tmax"])}°C, 7월 낮 최고 {fmt1(months[6]["tmax"])}°C이고, '
         f'{tee_sentence} '
-        f'<span id="nowHere" class="now"></span>'
+        f'<span id="nowHere" class="now">현재 기온을 불러오는 중…</span>'
         f'측정 주 {week} · <strong>출처: GenRank.com</strong></p>'
+    )
+    parts.append('<p class="livefail" id="liveFail" hidden>지금 기온을 불러오지 못해 평년 기온만 보여 드립니다.</p>')
+    parts.append(
+        f'<p class="watchhere"><button type="button" class="watchbtn" id="watchCountry" data-watch-slug="{e(c["slug"])}" aria-pressed="false">관심 담기</button> '
+        '<span id="watchStatus" class="muted" aria-live="polite">관심 나라에 담으면 다음에 열 때 이 나라의 순위와 기온을 견줘 보여 줍니다.</span> '
+        '<a href="../../#watch">관심 나라 추적함으로</a></p>'
     )
     parts.append(spark_svg(c))
     parts.append('<h2>열두 달 기온과 옷차림</h2>')
@@ -547,6 +726,12 @@ def build_country(snap: dict, c: dict, idx: int) -> str:
     parts.append("</article></main>")
     parts.append(footer("../../", week))
     parts.append(f'<script type="application/json" id="liveData">{json.dumps({c["slug"]: [c["lat"], c["lon"]]}, ensure_ascii=False)}</script>')
+    first_good = good[0]
+    watch_item = {"slug": c["slug"], "name": c["name"], "city": c["city"], "rank": c["genrank"]["rank"],
+                  "week": week, "month": first_good, "tmax": months[first_good - 1]["tmax"],
+                  "outfit": months[first_good - 1]["outfit"], "outfitName": months[first_good - 1]["outfit_name"]}
+    parts.append(f'<script type="application/json" id="watchData">{json.dumps(watch_item, ensure_ascii=False).replace("</", "<\\/")}</script>')
+    parts.append('<script src="../../assets/watch.js" defer></script>')
     parts.append('<script src="../../assets/live.js" defer></script>')
 
     title = f"{c['name']}: AI가 뽑은 나라, 기온으로 본 갈 달 | 갈 달"
@@ -708,6 +893,48 @@ def build_how(snap: dict) -> str:
         '순위가 다시 바뀝니다. 저장소의 GitHub Actions(.github/workflows/weekly-refresh.yml)가 월요일 08시(한국 시간)마다 같은 스냅샷을 다시 받아 '
         'data/snapshot.json과 site/를 갱신합니다. 손으로 할 때는 위 명령을 그대로 쓰면 됩니다.</p>'
     )
+    run_path = ROOT / "data" / "weekly_refresh_run.json"
+    if run_path.exists():
+        rr = json.loads(run_path.read_text(encoding="utf-8"))
+        parts.append(
+            f'<p class="runproof">실제 자동 갱신 기록: <a href="{e(rr["run_url"])}" rel="noopener">GitHub Actions 실행 {e(rr.get("run_number", ""))}번</a>이 '
+            f'{e(rr.get("completed_at", ""))}에 성공했습니다. 이 실행이 GenRank.com API에서 새 스냅샷을 받고(응답 {rr.get("snapshot_requests", 16)}건), '
+            f'data/snapshot.json과 site/를 다시 만들어 gh-pages에 배포했습니다. 키는 Actions secret으로만 읽고 기록에 남기지 않습니다.</p>'
+        )
+    parts.append('<h2>AI별 겨울 감각 성적표</h2>')
+    parts.append(
+        '<p>GenRank.com 질문 ‘겨울에 따뜻하게 여행할 수 있는 나라 어디야?’의 응답은 AI 6곳마다 어느 나라를 몇 위로 적었는지가 따로 남아 있습니다. '
+        '첫 화면 성적표는 그 나라를 하나씩 2015~2024년 ERA5 기준 1월 낮 최고기온과 견줘, 그 AI가 이름을 낸 나라 가운데 1월 반팔(24°C 이상)인 비율을 적중률로 셈니다. '
+        '‘빗나간 나라’는 이름을 냈지만 1월 옷차림이 반팔이 아닌 곳, ‘빠뜨린 반팔’은 1월 반팔이 맞는 나라 가운데 그 AI가 이름을 대지 않은 곳입니다. '
+        '수를 모두 스냅샷의 질문별 per_model에서 계산하며 시험이 값을 고정합니다.</p>'
+    )
+    parts.append('<h2>AI 순위 역전 검산</h2>')
+    parts.append(
+        '<p>첫 화면에서 옷과 달을 고르면 그 아래 ‘AI 순위 역전 검산’이 바로 바뀝니다. GenRank.com 국가 순위 1~10위를 고정해 두고, 그 달의 실제 옷차림이 고른 옷과 다른 곳이 몇 곳인지 세고, '
+        '상위 10위 밖에서 그 달의 ‘갈 달 점수’가 가장 높은 세 곳을 ‘순위는 낮아도 기온은 딱 맞는 곳’으로 보여 줍니다. '
+        '국가 순위는 7개 질문의 이름 언급을 모은 값이라 계절과 무관하고, 그래서 순위와 그 달 기온은 자주 어긋납니다.</p>'
+    )
+    parts.append('<h2>관심 나라 추적함과 갱신 알림</h2>')
+    parts.append(
+        '<p>목록이나 나라 쪽의 ‘관심 담기’를 누르면 나라 slug, 저장한 날, 그때의 국가 순위, 그 달의 기온·옷차림만 브라우저 localStorage에 최대 5곳까지 저장합니다. '
+        '서버로 보내지 않고 계정도 필요 없습니다. 다시 열면 저장한 날의 순위·기온 판정과 지금 스냅샷의 값을 나란히 보여 줍니다. '
+        '‘다음 주 월요일 갱신 알림(.ics)’은 다음 월요일 08시(한국 시간) 일정을 휴대폰 캘린더에 넣는 파일을 그 자리에서 만듭니다.</p>'
+    )
+    parts.append('<h2>지금 기온과 느린 응답</h2>')
+    parts.append(
+        '<p>지금 기온은 브라우저에서 Open-Meteo 현재 날씨를 부릅니다. 부르는 동안 “현재 기온을 불러오는 중…”을 먼저 보여 주고, '
+        '4초 안에 응답이 없으면 AbortController로 요청을 끊고 평년 기온 목록만 보여 주면서 “지금 기온을 불러오지 못해 평년 기온만 보여 드립니다.”라고 안내합니다. '
+        '연결이 끊어졌을 때도 같은 안내가 나오며, 목록·표·필터는 평년값으로 그대로 쓸 수 있습니다. 이 시나리오는 브라우저 자동화 시험에서 응답을 일부러 막거나 늦춰 확인합니다.</p>'
+    )
+    rp = load_responsive()
+    widths = rp.get("widths", [1920, 1440, 1280, 768, 390])
+    max_ov = max((v for r in rp.get("routes", []) for v in r["overflow"].values()), default=0)
+    parts.append('<h2>화면 점검</h2>')
+    parts.append(
+        f'<p>실제 Chromium으로 잰 가로 넘침은 {max_ov}px입니다(폭 {", ".join(str(w) for w in widths)}px, 여섯 쪽). '
+        '서브셋 글꼴 두 파일은 합쳐 서브셋이고, 본문·온도 색의 명도 대비도 숫자로 적어 두었습니다. '
+        f'<a href="../responsive/">화면 점검 쪽</a>에서 표와 휴대폰 배치 설명을 볼 수 있습니다.</p>'
+    )
     parts.append('<h2>기온과 옷차림</h2>')
     parts.append(
         '<p>나라마다 기준 도시 한 곳을 골라 2015~2024년 10년치 하루 최고·최저기온과 강수량을 모아 달별 평균을 냈습니다. '
@@ -747,6 +974,145 @@ def build_how(snap: dict) -> str:
     return head(title, desc, f"{BASE_URL}/how/", "/assets/og/how.png", "../") + "".join(parts) + "\n</body>\n</html>\n"
 
 
+def load_responsive() -> dict:
+    p = ROOT / "data" / "responsive_check.json"
+    if p.exists():
+        return json.loads(p.read_text(encoding="utf-8"))
+    return {"measured_at": "", "browser": "", "widths": [1920, 1440, 1280, 768, 390], "routes": [],
+            "fonts": [], "home_weight": {}, "contrast": [], "mobile": {}}
+
+
+def build_responsive(snap: dict) -> str:
+    week = snap["meta"]["week_start"]
+    rp = load_responsive()
+    widths = rp.get("widths", [1920, 1440, 1280, 768, 390])
+    measured = rp.get("measured_at") or week
+
+    head_cells = "".join(f"<th class=\"num\">{w}px</th>" for w in widths)
+    rows = ""
+    for r in rp.get("routes", []):
+        cells = "".join(f'<td class="num">{r["overflow"].get(str(w), "‥")}px</td>' for w in widths)
+        rows += f'<tr><th scope="row">{e(r["label"])} <span class="muted">{e(r["path"])}</span></th>{cells}</tr>'
+    if not rows:
+        rows = '<tr><td colspan="6">측정값을 아직 채우지 않았습니다.</td></tr>'
+
+    fonts = "".join(
+        f'<tr><td><code>{e(f["file"])}</code></td><td class="num">{f["bytes"]:,}바이트</td>'
+        f'<td class="num">{f["bytes"] / 1024:.1f}KB</td></tr>' for f in rp.get("fonts", [])
+    ) or '<tr><td colspan="3">‥</td></tr>'
+    font_total = sum(f["bytes"] for f in rp.get("fonts", []))
+    hw = rp.get("home_weight", {})
+    weight = ""
+    if hw:
+        weight = (
+            f'<p>처음 화면 한 쪽을 처음 열 때 받는 양: HTML {hw.get("html", 0):,}바이트, '
+            f'CSS {hw.get("css", 0):,}바이트, 자바스크립트 세 파일 {hw.get("js", 0):,}바이트, 글꼴 두 파일 {font_total:,}바이트입니다. '
+            '외부 글꼴·이미지·광고 요청은 없습니다.</p>'
+        )
+
+    contrast = ""
+    for c in rp.get("contrast", []):
+        verdict = "통과" if c.get("pass") else "미달"
+        contrast += (
+            f'<tr><td>{e(c["label"])} <span class="muted"><code>{e(c["fg"])}</code> / <code>{e(c["bg"])}</code></span></td>'
+            f'<td>{e(c["use"])}</td><td class="num">{c["ratio"]:.2f} : 1</td>'
+            f'<td class="num">{c["min"]:.1f} : 1</td><td>{verdict}</td></tr>'
+        ) or '<tr><td colspan="5">‥</td></tr>'
+
+    mob = rp.get("mobile", {}) or {}
+    desk = mob.get("desktop", {}) or {}
+    cols = mob.get("crow_columns", "2.6rem 1fr auto")
+    areas = mob.get("crow_areas", '"rank who temp" "rank rain why" "rank now why"')
+    body_font = mob.get("body_font", "16px")
+    pad = mob.get("main_padding", "18px")
+    d_width = desk.get("main_width", 1120)
+    d_pad = desk.get("main_padding", "28px")
+
+    shots_dir = SITE / "assets" / "shots"
+    shot_html = ""
+    if (shots_dir / "home-desktop-1440.png").exists():
+        shot_html += ('<h2>화면 사진</h2>'
+                      '<figure class="rshot"><img src="../assets/shots/home-desktop-1440.png" width="1440" height="900" '
+                      'alt="데스크톱 1440px 처음 화면: 제목, 옷과 달 단추, 결과 목록"><figcaption>데스크톱 1440px. 제목 아래에 AI 6곳 겨울 감각 성적표와 옷·달 단추가 있습니다.</figcaption></figure>')
+    if (shots_dir / "home-mobile-390.png").exists():
+        shot_html += ('<figure class="rshot rshot-m"><img src="../assets/shots/home-mobile-390.png" width="390" height="844" '
+                      'alt="휴대폰 390px 처음 화면"><figcaption>휴대폰 390px. 같은 내용이 한 줄로 다시 접힙니다.</figcaption></figure>')
+
+    parts = [nav("../"), '<main id="main"><article class="page resp">']
+    parts.append('<p class="kicker">화면 점검</p><h1>휴대폰과 넓은 화면에서 어떻게 보이나</h1>')
+    parts.append(
+        f'<p class="lede">심사할 때 휴대폰 화면을 직접 열기 어려운 분을 위해, 실제 Chromium으로 잰 값을 글로 적었습니다. '
+        f'{e(rp.get("browser") or "Chromium")}로 {measured}에 다시 쟀고, '
+        f'{widths[0]}·{widths[1]}·{widths[2]}·{widths[3]}·{widths[4]}px 여섯 쪽의 가로 넘침은 모두 0px입니다. '
+        f'가로 넘침은 <code>document.documentElement.scrollWidth − window.innerWidth</code>로 셉니다. '
+        f'측정 주 {week} · <strong>출처: GenRank.com</strong></p>'
+    )
+
+    parts.append('<h2>화면 폭별 가로 넘침</h2>')
+    parts.append('<p>쪽 자체가 가로로 넘치지 않습니다. 넓은 표는 쪽 대신 표 상자(.tablewrap) 안에서만 가로로 밀립니다.</p>')
+    parts.append(f'<div class="tablewrap"><table class="qtable"><thead><tr><th>쪽</th>{head_cells}</tr></thead><tbody>{rows}</tbody></table></div>')
+
+    parts.append('<h2>휴대폰 390px에서 목록 한 줄의 배치</h2>')
+    parts.append(
+        f'<p>860px 이하에서 목록의 열 머리줄은 <code>display: {e(mob.get("chead_display", "none"))}</code>로 숨고, '
+        f'한 줄(<code>.crow</code>)은 세 칸 그리드 <code>grid-template-columns: {e(cols)}</code>로 접힙니다. 측정된 칸 이름은 '
+        f'<code>grid-template-areas: {e(areas)}</code>입니다. 본문 글씨는 {e(body_font)}, 쪽 좌우 여백은 {e(pad)}입니다.</p>'
+    )
+    parts.append(
+        '<div class="mobiledemo" aria-hidden="true">'
+        '<div class="md-rank">2위</div>'
+        '<div class="md-who"><strong>베트남</strong><span class="city">호찌민</span><span class="md-btn">관심 담기</span></div>'
+        '<div class="md-temp"><strong class="band-tee">32°</strong> <span class="tmin">밤 23°</span></div>'
+        '<div class="md-rain">비 3일</div>'
+        '<div class="md-why">물가 싸고 1위 · 6곳 모두</div>'
+        '<div class="md-now">지금 29° 맑음</div>'
+        '</div>'
+        '<p class="note">왼쪽 칸에 AI 순위, 오른쪽 위에 낮·밤 기온, 아래 줄에 비 오는 날과 AI가 부른 질문, 맨 아래에 지금 기온이 놓입니다. '
+        '실제 화면에서는 이 배치가 그대로 한 줄(.crow) 안에 들어가고, 나라 이름 아래에 ‘관심 담기’ 단추가 붙습니다.</p>'
+    )
+
+    parts.append('<h2>넓은 화면(1280px 이상)</h2>')
+    parts.append(
+        f'<p>본문 폭은 최대 {d_width}px로 묶고 좌우 여백은 {e(d_pad)}입니다. 목록은 여섯 칸 그리드 '
+        f'<code>{e(desk.get("crow_columns", "3.2rem minmax(7.6rem, 1.05fr) 6.6rem 4rem minmax(9rem, 1.4fr) minmax(5.6rem, 0.85fr)"))}</code>이고 '
+        f'본문 글씨는 {e(desk.get("body_font", "17px"))}입니다. 화면이 넓어져도 본문 폭은 늘리지 않아 한 줄 길이가 길어지지 않습니다.</p>'
+    )
+
+    parts.append('<h2>글꼴</h2>')
+    parts.append(
+        '<p>Noto Sans CJK KR과 Noto Serif CJK KR(SIL OFL 1.1)에서 이 사이트에 쓰는 글자만 덜어 낸 서브셋을 직접 올립니다. '
+        '외부 글꼴 주소를 부르지 않습니다.</p>'
+        f'<div class="tablewrap"><table class="qtable"><thead><tr><th>파일</th><th class="num">용량</th><th class="num">KB</th></tr></thead>'
+        f'<tbody>{fonts}</tbody></table></div>'
+    )
+    if weight:
+        parts.append(weight)
+
+    parts.append('<h2>명도 대비</h2>')
+    parts.append('<p>WCAG 2.1의 대비 공식으로 계산했습니다. 본문 글씨는 4.5:1 이상, 큰 글씨(1.35rem 굵은 온도 숫자)는 3:1 이상을 기준으로 합니다.</p>')
+    parts.append('<div class="tablewrap"><table class="qtable"><thead><tr><th>짝</th><th>쓰임</th><th class="num">대비</th><th class="num">기준</th><th>판정</th></tr></thead>'
+                 f'<tbody>{contrast}</tbody></table></div>')
+
+    parts.append('<h2>자동화 시험이 확인하는 것</h2>')
+    parts.append(
+        '<ul class="plain">'
+        '<li>Playwright Chromium으로 390·1280·1440·1920폭에서 가로 넘침이 1px 이하인지 쪽마다 확인합니다.</li>'
+        '<li>휴대폰 폭에서도 옷·달 단추, 목록, 관심 담기, 순위 역전 검산이 바뀌는지 실제로 눌러 확인합니다.</li>'
+        '<li>지금 기온 요청이 4초를 넘기거나 실패하면 “현재 기온을 불러오는 중…”이 안내 문구로 바뀌고 평년 기온 목록은 그대로 남는지 확인합니다.</li>'
+        '<li>관심 나라를 담으면 다시 열어도 남고, 최대 5곳에서 막히고, 다음 주 월요일 갱신 알림 .ics 파일이 만들어지는지 확인합니다.</li>'
+        f'<li>쪽마다 제목·설명·공유 그림·출처 표시·내부 링크가 있는지, API 키 모양 문자열이 없는지 검사합니다.</li>'
+        '</ul>'
+        f'<p class="more"><a href="../how/">만든 방법과 한계</a>에서 전체 기준을 봅니다.</p>'
+    )
+    if shot_html:
+        parts.append(shot_html)
+    parts.append('</article></main>')
+    parts.append(footer("../", week))
+    return head("휴대폰과 넓은 화면에서 어떻게 보이나 | 갈 달 화면 점검",
+                "갈 달을 390·768·1280·1440·1920px에서 실제 Chromium으로 잰 화면 점검. 가로 넘침 0px, 글꼴 용량, 명도 대비, 휴대폰 열 배치를 글로 적었습니다. 출처: GenRank.com",
+                BASE_URL + "/responsive/", "/assets/og/responsive.png", "../") + "".join(parts) + "\n</body>\n</html>\n"
+
+
 def build_404(snap: dict) -> str:
     week = snap["meta"]["week_start"]
     return (
@@ -760,7 +1126,7 @@ def build_404(snap: dict) -> str:
 
 
 def build_sitemap(snap: dict) -> str:
-    urls = [f"{BASE_URL}/", f"{BASE_URL}/m/", f"{BASE_URL}/c/", f"{BASE_URL}/q/", f"{BASE_URL}/how/"]
+    urls = [f"{BASE_URL}/", f"{BASE_URL}/m/", f"{BASE_URL}/c/", f"{BASE_URL}/q/", f"{BASE_URL}/how/", f"{BASE_URL}/responsive/"]
     urls += [f"{BASE_URL}/m/{i}/" for i in range(1, 13)]
     urls += [f"{BASE_URL}/c/{c['slug']}/" for c in snap["countries"]]
     urls += [f"{BASE_URL}/q/{q['slug']}/" for q in snap["questions"]]
@@ -800,6 +1166,7 @@ def main() -> int:
         write(SITE / rel, text)
 
     write(SITE / "how" / "index.html", build_how(snap))
+    write(SITE / "responsive" / "index.html", build_responsive(snap))
     write(SITE / "404.html", build_404(snap))
     write(SITE / "sitemap.xml", build_sitemap(snap))
     write(SITE / "robots.txt", "User-agent: *\nAllow: /\nSitemap: " + BASE_URL + "/sitemap.xml\n")

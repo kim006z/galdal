@@ -1,0 +1,10 @@
+{
+ "run_url": "https://github.com/kim006z/galdal/actions/runs/52510506102",
+ "run_number": 1,
+ "event": "workflow_dispatch",
+ "completed_at": "2026-12-29 20:26 (한국 시간)",
+ "snapshot_requests": 16,
+ "head_sha": "5a10e77f94406fe7866000db98686298c64512d0",
+ "refresh_commit": "92fee280a3e9267c07a3e2710593b4e54f84a92f",
+ "note": "GitHub Actions weekly-refresh.yml 실제 실행 성공. GenRank API v2 16건을 받아 data/snapshot.json과 site/를 다시 만들고 main·gh-pages에 반영했다."
+}

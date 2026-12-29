@@ -8,7 +8,7 @@ env = dict(os.environ)
 env["LD_LIBRARY_PATH"] = "/workspace/.local/chromium-libs"
 env["FONTCONFIG_FILE"] = "/workspace/.config/fontconfig/fonts.conf"
 
-PATHS = ["", "m/1/", "c/태국/", "q/travel-countries-best-general-5/", "how/", "m/", "c/", "q/"]
+PATHS = ["", "m/1/", "c/태국/", "q/travel-countries-best-general-5/", "how/", "responsive/", "m/", "c/", "q/"]
 
 with sync_playwright() as p:
     b = p.chromium.launch(headless=True, args=["--no-sandbox"], env=env)

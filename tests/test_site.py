@@ -276,6 +276,9 @@ def test_how_page_explains_method_and_limits():
     for p in SNAP["meta"]["api_paths"]:
         assert p in html
     assert "Claude" in html and "Pickle" in html  # AI 도구 명시
+    assert "AbortController" in html and "4초" in html
+    assert "https://github.com/kim006z/galdal/actions/runs/52510506102" in html
+    assert "실제 자동 갱신 기록" in html
 
 
 def test_lists_pages():

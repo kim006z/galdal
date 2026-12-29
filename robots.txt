@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://kim006z.github.io/galdal/sitemap.xml

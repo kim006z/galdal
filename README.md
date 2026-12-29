@@ -128,7 +128,7 @@ tools/raw/                    받은 원본 응답 (저장소에는 올리지 �
 
 ![화면 점검 쪽 (휴대폰 390)](media/screenshots/responsive-mobile-390.png)
 
-시연 영상(108.8초, 1920x1080): <https://youtu.be/6ie31PtFY3g> · 썸네일 `media/thumbnail-1350x900.png` · 영상 원본 `media/galdal-demo.mp4`
+시연 영상 V4(126.1초, 1920x1080, H.264, 공개): <https://youtu.be/Lhj5FQFwNOY> · 이전 V3 영상(108.8초): <https://youtu.be/6ie31PtFY3g> · 썸네일 `media/thumbnail-1350x900.png` · 영상 원본 `media/galdal-demo.mp4`
 
 ## 만든 도구
 

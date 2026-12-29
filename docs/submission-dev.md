@@ -4,7 +4,7 @@
 - 배포 주소: https://kim006z.github.io/galdal/
 - 화면 점검 쪽: https://kim006z.github.io/galdal/responsive/
 - GitHub 저장소: https://github.com/kim006z/galdal
-- 시연 영상: https://youtu.be/6ie31PtFY3g (108.8초, 1920x1080, H.264, 공개)
+- 시연 영상: https://youtu.be/Lhj5FQFwNOY (V4, 126.1초/2분 7초, 1920x1080, H.264, 공개, 2026-12-29 게시, 커스텀 썸네일 적용). 이전 V3 영상 https://youtu.be/6ie31PtFY3g (108.8초)도 공개 유지.
 - 주간 자동 갱신 실제 실행: https://github.com/kim006z/galdal/actions/runs/52510506102 (2026-12-29 20:26 KST, run #1, 성공)
 
 ## 작품 설명 (제출 입력용, 1,916자)

@@ -350,7 +350,7 @@ def test_fonts_and_assets_loaded(browser, server):
 # ---- V3: 새 도구와 안정성 ----
 
 
-def test_scorecard_is_on_first_screen_above_picker(browser, server):
+def test_picker_first_and_scorecard_below_result(browser, server):
     ctx, page, w = open_page(browser, "/")
     score = page.locator("#winterScore")
     assert score.is_visible()
@@ -359,8 +359,9 @@ def test_scorecard_is_on_first_screen_above_picker(browser, server):
     assert "빠뜨린 반팔" in score.inner_text()
     y_score = score.bounding_box()["y"]
     y_picker = page.locator("#outfitChips").bounding_box()["y"]
-    assert y_score < y_picker
-    assert y_score < 900  # 1440x900 첫 화면 안에 시작한다
+    assert y_picker < 900  # 1440x900 첫 화면 안에 옷·달 단추가 있다
+    assert y_picker < y_score  # 성적표는 목록 아래
+    assert page.locator("#invert").bounding_box()["y"] < y_score
     w.clean()
     ctx.close()
 

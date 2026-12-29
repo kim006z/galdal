@@ -375,8 +375,8 @@ def test_home_scorecard_facts():
     assert "뉴질랜드 22.7°C 얇은 긴팔" in html
     assert "GPT-6 Luna" in html and "네이버 AI 탭" in html and "구글 AI 개요" in html
     assert "1월 평균 낮 최고 30°C" in html and "1월 평균 낮 최고 26.1°C" in html
-    # 성적표가 옷·달 단추보다 먼저(first screen) 온다
-    assert html.index("id=\"winterScore\"") < html.index("id=\"outfitChips\"")
+    # 옷·달 단추와 목록이 먼저(first screen) 오고 성적표는 목록 아래에 온다
+    assert html.index("id=\"outfitChips\"") < html.index("id=\"rows\"") < html.index("id=\"invert\"") < html.index("id=\"winterScore\"") < html.index("id=\"watch\"")
 
 
 def test_home_invert_section_default_month():

@@ -79,15 +79,15 @@
  "fonts": [
   {
    "file": "galdal-sans.woff2",
-   "bytes": 58424
+   "bytes": 58372
   },
   {
    "file": "galdal-serif.woff2",
-   "bytes": 116064
+   "bytes": 116236
   }
  ],
  "home_weight": {
-  "html": 187172,
+  "html": 187153,
   "css": 22161,
   "js": 31612
  },

@@ -451,13 +451,12 @@ def build_home(snap: dict) -> str:
         + '<section class="hero">'
         + '<h1>AI가 뽑은 여행지,<br>옷차림으로 고른 갈 달</h1>'
         + '<p class="lede">12월 마지막 주말, 1월에 연차를 내고 해외로 나가려는 사람이 그 달에 뭘 입고 어디로 갈지 정할 때 여는 표입니다. '
-          'GenRank.com에서 AI 6곳이 추천한 나라 44곳을 2015~2024년 실제 기온으로 맞췄습니다. 옷과 달을 고르면 갈 수 있는 나라가 나오고, '
-          'AI 6곳의 ‘겨울 감각 성적표’와 고른 달의 ‘AI 순위 역전 검산’, 다시 열 때 비교하는 ‘관심 나라 추적함’이 함께 있습니다.</p>'
+          'GenRank.com에서 AI 6곳이 추천한 나라 44곳을 2015~2024년 실제 기온으로 맞췄습니다. '
+          '추천을 옷차림과 달로 다시 묻고, 목록 아래에서 AI 6곳의 ‘겨울 감각 성적표’와 ‘AI 순위 역전 검산’, 다시 열 때 비교하는 ‘관심 나라 추적함’을 봅니다.</p>'
         + f'<p class="weekline">측정 주 {week} (일) · 다음 측정 {wc["next_week"]} (일) · <strong>출처: GenRank.com</strong></p>'
         + week_move_html
         + '<p class="newweek" id="newWeek" hidden></p>'
         + "</section>"
-        + scorecard_section(snap)
         + '<section class="picker" aria-label="옷과 달 고르기">'
         + '<div class="prow"><span class="plabel">입고 싶은 옷</span><div class="chips" id="outfitChips">' + chips_outfit + "</div></div>"
         + '<div class="prow"><span class="plabel">달</span><div class="chips mchips" id="monthChips">' + chips_month + "</div></div>"
@@ -477,6 +476,7 @@ def build_home(snap: dict) -> str:
         + '<p class="watchmsg" id="watchTopMsg" aria-live="polite"></p>'
         + "</section>"
         + invert_section(countries, open_month, "tee", week)
+        + scorecard_section(snap)
         + watch_section()
         + '<section class="found">'
         + f'<p class="kicker">이번 주 검산</p>'
@@ -941,7 +941,8 @@ def build_how(snap: dict) -> str:
         'AI 답변에 도시 이름이 나온 경우 그 도시를 먼저 골랐고, 아니면 수도나 대표 도시를 골랐습니다. '
         '옷차림은 그 달의 낮 최고기온 평균으로 정했습니다: '
         + ", ".join(f"{e(OUTFIT_NAME[k])} {e(OUTFIT_RANGE[k])}" for k in OUTFIT_ORDER)
-        + '. 이 다섯 칸은 한국 사람이 그 기온에서 입는 옷을 기준으로 정한 편의 기준입니다.</p>'
+        + '. 이 다섯 칸은 한국 사람이 그 기온에서 입는 옷을 기준으로 정한 편의 기준입니다. '
+        '고른 달과 옷차림에 맞는 나라가 하나도 없으면(예: 7월 패딩) 목록 자리에 “이 달에 패딩 차림인 나라는 없습니다. 다른 달이나 다른 옷을 골라 보세요.”라고 안내합니다.</p>'
     )
     parts.append('<p>갈 달 점수 = 100 − |낮 최고 − 24| × 1.6 − (비 오는 날 − 4) × 1.9 (비 오는 날이 4일보다 적으면 감점 없음. '
                  '낮 최고가 8°C 미만이거나 36°C를 넘으면 20점 더 뺌). 점수가 높은 세 달을 ‘기온으로 고른 갈 달’로 표시했습니다. '

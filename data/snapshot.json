@@ -1,6 +1,6 @@
 {
  "meta": {
-  "built_at": "2026-12-29T11:26:47Z",
+  "built_at": "2026-12-30T11:17:19Z",
   "week_start": "2026-12-27",
   "previous_week": "2026-12-20",
   "methodology_version": "7.3",
@@ -16,6 +16,14 @@
   "climate_period": "2015~2024",
   "climate_source": "ERA5 재분석 (Open-Meteo Historical Weather API)",
   "climate_license": "Open-Meteo 데이터 (CC BY 4.0, ERA5 © Copernicus)",
+  "price_source": "World Bank World Development Indicators API v2 (CC BY 4.0)",
+  "price_url": "https://data.worldbank.org/indicator/PA.NUS.PRVT.PP",
+  "price_method": "가격 수준 = PA.NUS.PRVT.PP ÷ PA.NUS.FCRF × 100 (미국 = 100). 두 지표가 모두 있는 가장 최근 연도 값.",
+  "price_fetched_at": "2026-12-30",
+  "price_korea": {
+   "level": 61.9,
+   "year": 2025
+  },
   "api_paths": [
    "/api/v2/categories/places-travel-countries",
    "/api/v2/categories/places-travel-countries/rankings",
@@ -400,7 +408,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/travel-countries-best-general-5"
     }
-   ]
+   ],
+   "price": {
+    "level": 69.0,
+    "year": 2025
+   }
   },
   {
    "slug": "베트남",
@@ -648,7 +660,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/travel-countries-best-general-6"
     }
-   ]
+   ],
+   "price": {
+    "level": 29.6,
+    "year": 2024
+   }
   },
   {
    "slug": "태국",
@@ -891,7 +907,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/travel-countries-best-general-3"
     }
-   ]
+   ],
+   "price": {
+    "level": 32.3,
+    "year": 2025
+   }
   },
   {
    "slug": "이탈리아",
@@ -1096,7 +1116,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/countries-visit-ko"
     }
-   ]
+   ],
+   "price": {
+    "level": 72.9,
+    "year": 2025
+   }
   },
   {
    "slug": "대만",
@@ -1323,7 +1347,8 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/travel-countries-best-general-4"
     }
-   ]
+   ],
+   "price": null
   },
   {
    "slug": "싱가포르",
@@ -1537,7 +1562,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/travel-countries-best-general-5"
     }
-   ]
+   ],
+   "price": {
+    "level": 78.3,
+    "year": 2025
+   }
   },
   {
    "slug": "몰디브",
@@ -1714,7 +1743,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/travel-countries-best-general-6"
     }
-   ]
+   ],
+   "price": {
+    "level": 62.1,
+    "year": 2025
+   }
   },
   {
    "slug": "스페인",
@@ -1934,7 +1967,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/travel-countries-best-general-3"
     }
-   ]
+   ],
+   "price": {
+    "level": 68.7,
+    "year": 2025
+   }
   },
   {
    "slug": "인도네시아",
@@ -2130,7 +2167,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/travel-countries-best-general-5"
     }
-   ]
+   ],
+   "price": {
+    "level": 30.7,
+    "year": 2025
+   }
   },
   {
    "slug": "필리핀",
@@ -2329,7 +2370,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/travel-countries-best-general-2"
     }
-   ]
+   ],
+   "price": {
+    "level": 35.7,
+    "year": 2025
+   }
   },
   {
    "slug": "말레이시아",
@@ -2517,7 +2562,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/travel-countries-best-general-4"
     }
-   ]
+   ],
+   "price": {
+    "level": 33.4,
+    "year": 2025
+   }
   },
   {
    "slug": "스위스",
@@ -2703,7 +2752,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/countries-visit-ko"
     }
-   ]
+   ],
+   "price": {
+    "level": 128.2,
+    "year": 2025
+   }
   },
   {
    "slug": "튀르키예",
@@ -2901,7 +2954,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/travel-countries-best-general-4"
     }
-   ]
+   ],
+   "price": {
+    "level": 45.0,
+    "year": 2025
+   }
   },
   {
    "slug": "이집트",
@@ -3077,7 +3134,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/travel-countries-best-general"
     }
-   ]
+   ],
+   "price": {
+    "level": 15.7,
+    "year": 2025
+   }
   },
   {
    "slug": "뉴질랜드",
@@ -3262,7 +3323,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/travel-countries-best-general-5"
     }
-   ]
+   ],
+   "price": {
+    "level": 88.9,
+    "year": 2025
+   }
   },
   {
    "slug": "포르투갈",
@@ -3456,7 +3521,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/travel-countries-best-general-4"
     }
-   ]
+   ],
+   "price": {
+    "level": 64.9,
+    "year": 2025
+   }
   },
   {
    "slug": "라오스",
@@ -3632,7 +3701,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/travel-countries-best-general-4"
     }
-   ]
+   ],
+   "price": {
+    "level": 28.7,
+    "year": 2025
+   }
   },
   {
    "slug": "프랑스",
@@ -3817,7 +3890,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/travel-countries-best-general-6"
     }
-   ]
+   ],
+   "price": {
+    "level": 82.8,
+    "year": 2025
+   }
   },
   {
    "slug": "호주",
@@ -4002,7 +4079,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/countries-visit-ko"
     }
-   ]
+   ],
+   "price": {
+    "level": 94.4,
+    "year": 2025
+   }
   },
   {
    "slug": "미국",
@@ -4185,7 +4266,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/travel-countries-best-general-5"
     }
-   ]
+   ],
+   "price": {
+    "level": 100.0,
+    "year": 2025
+   }
   },
   {
    "slug": "그리스",
@@ -4358,7 +4443,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/travel-countries-best-general"
     }
-   ]
+   ],
+   "price": {
+    "level": 65.5,
+    "year": 2025
+   }
   },
   {
    "slug": "멕시코",
@@ -4542,7 +4631,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/travel-countries-best-general-5"
     }
-   ]
+   ],
+   "price": {
+    "level": 58.8,
+    "year": 2025
+   }
   },
   {
    "slug": "조지아-국가",
@@ -4716,7 +4809,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/travel-countries-best-general-4"
     }
-   ]
+   ],
+   "price": {
+    "level": 39.7,
+    "year": 2025
+   }
   },
   {
    "slug": "아이슬란드",
@@ -4890,7 +4987,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/countries-visit-ko"
     }
-   ]
+   ],
+   "price": {
+    "level": 129.7,
+    "year": 2025
+   }
   },
   {
    "slug": "중국",
@@ -5075,7 +5176,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/travel-countries-best-general"
     }
-   ]
+   ],
+   "price": {
+    "level": 48.1,
+    "year": 2025
+   }
   },
   {
    "slug": "캄보디아",
@@ -5248,7 +5353,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/travel-countries-best-general-4"
     }
-   ]
+   ],
+   "price": {
+    "level": 36.7,
+    "year": 2025
+   }
   },
   {
    "slug": "인도",
@@ -5431,7 +5540,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/travel-countries-best-general-4"
     }
-   ]
+   ],
+   "price": {
+    "level": 22.8,
+    "year": 2025
+   }
   },
   {
    "slug": "헝가리",
@@ -5604,7 +5717,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/travel-countries-best-general-4"
     }
-   ]
+   ],
+   "price": {
+    "level": 57.9,
+    "year": 2025
+   }
   },
   {
    "slug": "바티칸-시국",
@@ -5777,7 +5894,8 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/travel-countries-best-general"
     }
-   ]
+   ],
+   "price": null
   },
   {
    "slug": "캐나다",
@@ -5949,7 +6067,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/countries-visit-ko"
     }
-   ]
+   ],
+   "price": {
+    "level": 90.2,
+    "year": 2025
+   }
   },
   {
    "slug": "네팔",
@@ -6121,7 +6243,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/travel-countries-best-general-4"
     }
-   ]
+   ],
+   "price": {
+    "level": 28.6,
+    "year": 2021
+   }
   },
   {
    "slug": "불가리아-국가",
@@ -6293,7 +6419,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/travel-countries-best-general-4"
     }
-   ]
+   ],
+   "price": {
+    "level": 23.9,
+    "year": 2025
+   }
   },
   {
    "slug": "알바니아",
@@ -6465,7 +6595,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/travel-countries-best-general-4"
     }
-   ]
+   ],
+   "price": {
+    "level": 54.3,
+    "year": 2025
+   }
   },
   {
    "slug": "루마니아",
@@ -6637,7 +6771,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/travel-countries-best-general-4"
     }
-   ]
+   ],
+   "price": {
+    "level": 48.8,
+    "year": 2025
+   }
   },
   {
    "slug": "덴마크",
@@ -6809,7 +6947,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/countries-visit-ko"
     }
-   ]
+   ],
+   "price": {
+    "level": 104.5,
+    "year": 2025
+   }
   },
   {
    "slug": "볼리비아",
@@ -6981,7 +7123,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/travel-countries-best-general-4"
     }
-   ]
+   ],
+   "price": {
+    "level": 39.1,
+    "year": 2025
+   }
   },
   {
    "slug": "폴란드",
@@ -7155,7 +7301,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/travel-countries-best-general-4"
     }
-   ]
+   ],
+   "price": {
+    "level": 54.9,
+    "year": 2025
+   }
   },
   {
    "slug": "united-arab-emirates",
@@ -7327,7 +7477,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/travel-countries-best-general-5"
     }
-   ]
+   ],
+   "price": {
+    "level": 68.8,
+    "year": 2025
+   }
   },
   {
    "slug": "네덜란드",
@@ -7499,7 +7653,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/countries-visit-ko"
     }
-   ]
+   ],
+   "price": {
+    "level": 86.7,
+    "year": 2025
+   }
   },
   {
    "slug": "과테말라",
@@ -7671,7 +7829,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/travel-countries-best-general-4"
     }
-   ]
+   ],
+   "price": {
+    "level": 44.7,
+    "year": 2025
+   }
   },
   {
    "slug": "쿠바",
@@ -7843,7 +8005,8 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/travel-countries-best-general-5"
     }
-   ]
+   ],
+   "price": null
   },
   {
    "slug": "모리셔스",
@@ -8015,7 +8178,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/travel-countries-best-general-6"
     }
-   ]
+   ],
+   "price": {
+    "level": 43.7,
+    "year": 2025
+   }
   },
   {
    "slug": "프렌치-폴리네시아",
@@ -8187,7 +8354,8 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/travel-countries-best-general-6"
     }
-   ]
+   ],
+   "price": null
   },
   {
    "slug": "보스니아-헤르체고비나",
@@ -8359,7 +8527,11 @@
      },
      "url": "https://www.genrank.com/ko-kr/q/travel-countries-best-general-4"
     }
-   ]
+   ],
+   "price": {
+    "level": 44.3,
+    "year": 2025
+   }
   }
  ],
  "questions": [

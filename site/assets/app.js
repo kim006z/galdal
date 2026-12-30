@@ -35,7 +35,8 @@
   var state = {
     outfit: OUTFITS.indexOf(params.get("outfit")) >= 0 ? params.get("outfit") : "tee",
     month: clampMonth(params.get("month")) || data.buildMonth || now.getMonth() + 1,
-    dry: params.get("dry") === "1"
+    dry: params.get("dry") === "1",
+    cheap: params.get("cheap") === "1"
   };
   // 주소에 달을 적지 않았으면 오늘이 있는 달을 쓴다 (한국 시간 기준은 브라우저의 현지 날짜).
   if (!clampMonth(params.get("month"))) {
@@ -46,6 +47,7 @@
     outfitWrap: document.getElementById("outfitChips"),
     monthWrap: document.getElementById("monthChips"),
     dry: document.getElementById("dryFilter"),
+    cheap: document.getElementById("priceFilter"),
     title: document.getElementById("resultTitle"),
     note: document.getElementById("resultNote"),
     rows: document.getElementById("rows"),
@@ -81,12 +83,17 @@
     return null;
   }
 
+  function isCheap(c) {
+    return typeof c.price === "number" && c.price < data.koreaPrice;
+  }
+
   function filtered() {
     var m = state.month - 1;
     return data.countries.filter(function (c) {
       var row = c.months[m];
       if (row[3] !== state.outfit) return false;
       if (state.dry && row[2] > 10) return false;
+      if (state.cheap && !isCheap(c)) return false;
       return true;
     });
   }
@@ -185,6 +192,7 @@
     var pool = data.countries.filter(function (c) {
       if (c.months[m][3] !== state.outfit) return false;
       if (state.dry && c.months[m][2] > 10) return false;
+      if (state.cheap && !isCheap(c)) return false;
       return true;
     });
     var hidden = pool.filter(function (c) { return c.rank > 10; }).sort(function (a, b) {
@@ -393,18 +401,25 @@
       });
     }
     if (el.dry) el.dry.checked = state.dry;
+    if (el.cheap) el.cheap.checked = state.cheap;
 
     if (el.title) {
-      el.title.textContent = state.month + "월 · " + name + " " + list.length + "곳" + (state.dry ? " · 비 오는 날 10일 이하" : "");
+      el.title.textContent = state.month + "월 · " + name + " " + list.length + "곳" + (state.dry ? " · 비 오는 날 10일 이하" : "") + (state.cheap ? " · 물가가 한국보다 싼 곳" : "");
     }
     if (el.note) {
       var base = "낮 최고기온 평균이 " + OUTFIT_RANGE[state.outfit] + "인 나라입니다.";
       var sameMonth = data.countries.filter(function (c) { return c.months[m][3] === state.outfit; });
       var dryCount = sameMonth.filter(function (c) { return c.months[m][2] <= 10; }).length;
+      var cheapCount = sameMonth.filter(isCheap).length;
       if (state.dry) {
         base += " " + state.month + "월 " + name + "인 " + sameMonth.length + "곳 가운데 비 오는 날이 10일 이하인 곳만 골랐습니다.";
       } else {
         base += " 비 오는 날 10일 이하만 보면 " + dryCount + "곳입니다.";
+      }
+      if (state.cheap) {
+        base += " 물가가 한국보다 싼 곳(세계은행 가격 수준, 한국 " + fmt(data.koreaPrice) + ")만 골랐습니다.";
+      } else {
+        base += " 물가가 한국보다 싼 곳만 보면 " + cheapCount + "곳입니다.";
       }
       el.note.textContent = base + " 측정 주 " + data.week + " · 출처: GenRank.com";
     }
@@ -425,7 +440,7 @@
     updateWatchButtons();
 
     try {
-      var q = "?outfit=" + encodeURIComponent(state.outfit) + "&month=" + state.month + (state.dry ? "&dry=1" : "");
+      var q = "?outfit=" + encodeURIComponent(state.outfit) + "&month=" + state.month + (state.dry ? "&dry=1" : "") + (state.cheap ? "&cheap=1" : "");
       window.history.replaceState(null, "", window.location.pathname + q);
     } catch (err) { /* 파일 주소 등에서 실패해도 화면은 그대로 둔다 */ }
   }
@@ -450,6 +465,12 @@
     if (el.dry) {
       el.dry.addEventListener("change", function () {
         state.dry = el.dry.checked;
+        render();
+      });
+    }
+    if (el.cheap) {
+      el.cheap.addEventListener("change", function () {
+        state.cheap = el.cheap.checked;
         render();
       });
     }

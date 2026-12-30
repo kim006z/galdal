@@ -455,3 +455,37 @@ def test_responsive_palette_matches_css():
     for c in rp["contrast"]:
         assert c["fg"].lower() in css.lower(), c
         assert c["bg"].lower() in css.lower(), c
+
+
+def test_home_price_section_and_filter():
+    html = (SITE / "index.html").read_text(encoding="utf-8")
+    assert 'id="priceCheck"' in html
+    assert "AI가 ‘여행하기 가장 좋은 나라’로 꼽은 17곳 중 14곳은 한국보다 물가가 비쌉니다" in html
+    assert 'id="priceFilter"' in html
+    assert "물가가 한국보다 싼 곳만 보기 (세계은행)" in html
+    assert "물가가 한국보다 싼 곳만 보면 10곳입니다" in html
+    assert "포르투갈(64.9)" in html and "한국의 105%" in html
+    assert "World Bank World Development Indicators (CC BY 4.0)" in html
+    assert "출처: GenRank.com" in html
+    m = re.search(r'<script type="application/json" id="appData">(.*?)</script>', html, flags=re.S)
+    data = json.loads(m.group(1).replace("<\\/", "</"))
+    assert data["koreaPrice"] == 61.9
+    assert len([c for c in data["countries"] if c["price"] is not None]) == 40
+    assert {c["slug"]: c["price"] for c in data["countries"]}["태국"] == 32.3
+
+
+def test_how_page_explains_price_method():
+    html = (SITE / "how/index.html").read_text(encoding="utf-8")
+    assert "실제 물가 검산" in html
+    assert "PA.NUS.PRVT.PP" in html and "PA.NUS.FCRF" in html
+    assert "한국은 61.9" in html
+    assert "World Development Indicators" in html
+
+
+def test_responsive_design_evidence_and_caption():
+    html = (SITE / "responsive/index.html").read_text(encoding="utf-8")
+    assert "흔한 AI 디자인 요소 점검" in html
+    assert "그라데이션 (gradient)" in html
+    assert "0건" in html
+    assert "제목 아래에 AI 6곳 겨울 감각 성적표" not in html
+    assert "옷·달 단추가 있고 바로 결과 목록이 펼쳐집니다" in html

@@ -567,3 +567,28 @@ def test_responsive_page_shows_numbers_and_no_overflow(browser, server):
     assert page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth") <= 1
     w.clean()
     ctx.close()
+
+
+def test_price_filter_narrows_to_ten(browser, server):
+    ctx, page, w = open_page(browser, "/")
+    page.locator('.mchip[data-month="1"]').click()
+    page.locator("#priceFilter").check()
+    page.wait_for_timeout(200)
+    assert "물가가 한국보다 싼 곳" in page.locator("#resultTitle").inner_text()
+    assert page.locator("#rows li.crow").count() == 10
+    names = page.locator("#rows .cname").all_inner_texts()
+    assert "베트남" in names and "태국" in names
+    assert "싱가포르" not in names and "미국" not in names
+    assert "cheap=1" in unquote(page.url)
+    page.locator("#dryFilter").check()
+    page.wait_for_timeout(200)
+    assert page.locator("#rows li.crow").count() == 5
+    ctx.close()
+
+
+def test_price_filter_restored_from_url(browser, server):
+    ctx, page, w = open_page(browser, "/?outfit=tee&month=1&cheap=1")
+    assert page.locator("#priceFilter").is_checked()
+    assert page.locator("#rows li.crow").count() == 10
+    assert page.locator("#resultTitle").inner_text() == "1월 · 반팔 10곳 · 물가가 한국보다 싼 곳"
+    ctx.close()

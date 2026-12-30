@@ -14,11 +14,12 @@ from datetime import date, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from countries import COUNTRIES, MONTHS, OUTFITS, outfit_for, round_half  # noqa: E402
+from countries import COUNTRIES, ISO3, MONTHS, OUTFITS, outfit_for, round_half  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "tools" / "raw" / "genrank"
 CLIMATE = ROOT / "tools" / "raw" / "climate"
+PRICES = ROOT / "data" / "prices.json"
 OUT = ROOT / "data" / "snapshot.json"
 
 GENRANK = "https://www.genrank.com"
@@ -85,6 +86,7 @@ def main() -> int:
     ranks_airlines = load("rankings_airlines")
     questions_booking = load("questions_booking")
     manifest = json.loads((RAW / "manifest.json").read_text(encoding="utf-8"))
+    prices = json.loads(PRICES.read_text(encoding="utf-8")) if PRICES.exists() else None
 
     week_start = ranks_countries["week_start"]
     prev_week = ranks_countries["previous_week"]
@@ -190,6 +192,8 @@ def main() -> int:
             "climate": {"period": clim["period"], "elevation": clim.get("elevation"), "months": months},
             "good_months": good,
             "questions": qlist,
+            "price": ({"level": prices["countries"][ISO3[slug]]["level"], "year": prices["countries"][ISO3[slug]]["year"]}
+                      if prices and slug in ISO3 and ISO3[slug] in prices["countries"] else None),
         })
     countries.sort(key=lambda c: c["genrank"]["rank"])
 
@@ -232,6 +236,11 @@ def main() -> int:
             "climate_period": "2015~2024",
             "climate_source": "ERA5 재분석 (Open-Meteo Historical Weather API)",
             "climate_license": "Open-Meteo 데이터 (CC BY 4.0, ERA5 © Copernicus)",
+            "price_source": prices["source"] if prices else None,
+            "price_url": prices["url"] if prices else None,
+            "price_method": prices["method"] if prices else None,
+            "price_fetched_at": prices["fetched_at"] if prices else None,
+            "price_korea": {"level": prices["korea"]["level"], "year": prices["korea"]["year"]} if prices else None,
             "api_paths": [
                 "/api/v2/categories/places-travel-countries",
                 "/api/v2/categories/places-travel-countries/rankings",

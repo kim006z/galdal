@@ -1,0 +1,265 @@
+{
+ "source": "World Bank World Development Indicators API v2 (CC BY 4.0)",
+ "url": "https://data.worldbank.org/indicator/PA.NUS.PRVT.PP",
+ "indicators": {
+  "PA.NUS.PRVT.PP": "PPP conversion factor, households and NPISHs Final consumption expenditure (LCU per international $)",
+  "PA.NUS.FCRF": "Official exchange rate (LCU per US$, period average)"
+ },
+ "method": "가격 수준 = PA.NUS.PRVT.PP ÷ PA.NUS.FCRF × 100 (미국 = 100). 두 지표가 모두 있는 가장 최근 연도 값.",
+ "fetched_at": "2026-12-30",
+ "korea": {
+  "code": "KOR",
+  "level": 61.9,
+  "year": 2025,
+  "ppp_private": 880.1254,
+  "fx": 1422.4408
+ },
+ "countries": {
+  "ALB": {
+   "level": 54.3,
+   "year": 2025,
+   "ppp_private": 47.1177,
+   "fx": 86.8033
+  },
+  "ARE": {
+   "level": 68.8,
+   "year": 2025,
+   "ppp_private": 2.527,
+   "fx": 3.6725
+  },
+  "AUS": {
+   "level": 94.4,
+   "year": 2025,
+   "ppp_private": 1.4646,
+   "fx": 1.552
+  },
+  "BGR": {
+   "level": 23.9,
+   "year": 2025,
+   "ppp_private": 0.4146,
+   "fx": 1.7352
+  },
+  "BIH": {
+   "level": 44.3,
+   "year": 2025,
+   "ppp_private": 0.769,
+   "fx": 1.7358
+  },
+  "BOL": {
+   "level": 39.1,
+   "year": 2025,
+   "ppp_private": 2.6992,
+   "fx": 6.91
+  },
+  "CAN": {
+   "level": 90.2,
+   "year": 2025,
+   "ppp_private": 1.2605,
+   "fx": 1.3981
+  },
+  "CHE": {
+   "level": 128.2,
+   "year": 2025,
+   "ppp_private": 1.0655,
+   "fx": 0.8314
+  },
+  "CHN": {
+   "level": 48.1,
+   "year": 2025,
+   "ppp_private": 3.4596,
+   "fx": 7.1898
+  },
+  "DNK": {
+   "level": 104.5,
+   "year": 2025,
+   "ppp_private": 6.9217,
+   "fx": 6.6218
+  },
+  "EGY": {
+   "level": 15.7,
+   "year": 2025,
+   "ppp_private": 7.7218,
+   "fx": 49.2278
+  },
+  "ESP": {
+   "level": 68.7,
+   "year": 2025,
+   "ppp_private": 0.6079,
+   "fx": 0.885
+  },
+  "FRA": {
+   "level": 82.8,
+   "year": 2025,
+   "ppp_private": 0.7325,
+   "fx": 0.885
+  },
+  "GEO": {
+   "level": 39.7,
+   "year": 2025,
+   "ppp_private": 1.0875,
+   "fx": 2.7426
+  },
+  "GRC": {
+   "level": 65.5,
+   "year": 2025,
+   "ppp_private": 0.5801,
+   "fx": 0.885
+  },
+  "GTM": {
+   "level": 44.7,
+   "year": 2025,
+   "ppp_private": 3.4322,
+   "fx": 7.6801
+  },
+  "HUN": {
+   "level": 57.9,
+   "year": 2025,
+   "ppp_private": 204.5407,
+   "fx": 353.14
+  },
+  "IDN": {
+   "level": 30.7,
+   "year": 2025,
+   "ppp_private": 5065.969,
+   "fx": 16477.8652
+  },
+  "IND": {
+   "level": 22.8,
+   "year": 2025,
+   "ppp_private": 19.8389,
+   "fx": 87.1584
+  },
+  "ISL": {
+   "level": 129.7,
+   "year": 2025,
+   "ppp_private": 166.5989,
+   "fx": 128.4415
+  },
+  "ITA": {
+   "level": 72.9,
+   "year": 2025,
+   "ppp_private": 0.6448,
+   "fx": 0.885
+  },
+  "JPN": {
+   "level": 69.0,
+   "year": 2025,
+   "ppp_private": 103.3366,
+   "fx": 149.6579
+  },
+  "KHM": {
+   "level": 36.7,
+   "year": 2025,
+   "ppp_private": 1472.8013,
+   "fx": 4013.4331
+  },
+  "KOR": {
+   "level": 61.9,
+   "year": 2025,
+   "ppp_private": 880.1254,
+   "fx": 1422.4408
+  },
+  "LAO": {
+   "level": 28.7,
+   "year": 2025,
+   "ppp_private": 5870.1105,
+   "fx": 20444.1367
+  },
+  "MDV": {
+   "level": 62.1,
+   "year": 2025,
+   "ppp_private": 9.5743,
+   "fx": 15.4157
+  },
+  "MEX": {
+   "level": 58.8,
+   "year": 2025,
+   "ppp_private": 11.3088,
+   "fx": 19.2375
+  },
+  "MUS": {
+   "level": 43.7,
+   "year": 2025,
+   "ppp_private": 20.1055,
+   "fx": 45.997
+  },
+  "MYS": {
+   "level": 33.4,
+   "year": 2025,
+   "ppp_private": 1.4306,
+   "fx": 4.2844
+  },
+  "NLD": {
+   "level": 86.7,
+   "year": 2025,
+   "ppp_private": 0.7673,
+   "fx": 0.885
+  },
+  "NPL": {
+   "level": 28.6,
+   "year": 2021,
+   "ppp_private": 33.8332,
+   "fx": 118.1341
+  },
+  "NZL": {
+   "level": 88.9,
+   "year": 2025,
+   "ppp_private": 1.5291,
+   "fx": 1.7201
+  },
+  "PHL": {
+   "level": 35.7,
+   "year": 2025,
+   "ppp_private": 20.5335,
+   "fx": 57.5051
+  },
+  "POL": {
+   "level": 54.9,
+   "year": 2025,
+   "ppp_private": 2.0632,
+   "fx": 3.7605
+  },
+  "PRT": {
+   "level": 64.9,
+   "year": 2025,
+   "ppp_private": 0.5747,
+   "fx": 0.885
+  },
+  "ROU": {
+   "level": 48.8,
+   "year": 2025,
+   "ppp_private": 2.1805,
+   "fx": 4.4705
+  },
+  "SGP": {
+   "level": 78.3,
+   "year": 2025,
+   "ppp_private": 1.0238,
+   "fx": 1.3075
+  },
+  "THA": {
+   "level": 32.3,
+   "year": 2025,
+   "ppp_private": 10.6063,
+   "fx": 32.8828
+  },
+  "TUR": {
+   "level": 45.0,
+   "year": 2025,
+   "ppp_private": 17.7444,
+   "fx": 39.4548
+  },
+  "USA": {
+   "level": 100.0,
+   "year": 2025,
+   "ppp_private": 1.0,
+   "fx": 1.0
+  },
+  "VNM": {
+   "level": 29.6,
+   "year": 2024,
+   "ppp_private": 7160.7129,
+   "fx": 24164.8858
+  }
+ }
+}

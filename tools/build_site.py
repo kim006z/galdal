@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import html
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -151,6 +152,7 @@ def footer(root: str, week: str) -> str:
         '<footer class="colophon">'
         f'<p><strong>출처: GenRank.com</strong> · 측정 주 {week} (일요일 시작 주, 한국 지수)</p>'
         '<p>기온과 비 오는 날은 2015~2024년 ERA5 재분석 평년값입니다(Open-Meteo, CC BY 4.0, ERA5 © Copernicus). '
+        '물가(가격 수준)는 세계은행 World Development Indicators(CC BY 4.0) 값입니다. '
         '옷차림은 기준 도시의 월 평균 낮 최고기온으로 정했습니다.</p>'
         f'<p><a href="{root}how/">만든 방법과 한계</a> · <a href="{root}responsive/">화면 점검(휴대폰·반응형)</a> · <a href="{root}">처음</a> · '
         '<a href="https://www.genrank.com/ko-kr/contest">GenRank.com 공모전 2027</a></p>'
@@ -302,6 +304,75 @@ def invert_section(countries: list[dict], month: int, outfit: str, week: str) ->
     )
 
 
+def price_section(snap: dict) -> str:
+    """세계은행 가격 수준으로 GenRank.com 질문 '물가 싸고'와 '가장 좋은 나라'를 견준다."""
+    week = snap["meta"]["week_start"]
+    kor = snap["meta"]["price_korea"]["level"]
+    by_slug = {c["slug"]: c for c in snap["countries"]}
+    q_cheap = next(q for q in snap["questions"] if q["slug"] == "travel-countries-best-general-4")
+    q_best = next(q for q in snap["questions"] if q["slug"] == "countries-visit-ko")
+
+    def rows_of(q: dict) -> list[dict]:
+        out = []
+        for it in q["items"]:
+            c = by_slug[it["slug"]]
+            p = c.get("price")
+            out.append({"item": it, "level": p["level"] if p else None, "year": p["year"] if p else None})
+        return out
+
+    cheap = rows_of(q_cheap)
+    best = rows_of(q_best)
+    cheap_have = [r for r in cheap if r["level"] is not None]
+    cheap_cheaper = [r for r in cheap_have if r["level"] < kor]
+    cheap_pricier = [r for r in cheap_have if r["level"] > kor]
+    best_have = [r for r in best if r["level"] is not None]
+    best_pricier = [r for r in best_have if r["level"] > kor]
+    best_cheaper = [r for r in best_have if r["level"] < kor]
+
+    cheap_sorted = sorted(cheap, key=lambda r: (r["level"] is None, r["level"] or 0, r["item"]["best_rank"]))
+    rows = ""
+    for r in cheap_sorted:
+        it = r["item"]
+        if r["level"] is None:
+            level_td = '<td class="num muted">자료 없음</td><td class="muted">세계은행 목록에 없음</td><td class="num muted">–</td>'
+        else:
+            pct = round(r["level"] / kor * 100)
+            judge = "한국보다 싸다" if r["level"] < kor else ("한국보다 비싸다" if r["level"] > kor else "한국과 같다")
+            level_td = (f'<td class="num"><strong>{r["level"]:.1f}</strong> <span class="muted">한국의 {pct}%</span></td>'
+                        f'<td>{e(judge)}</td><td class="num muted">{r["year"]}</td>')
+        rows += (
+            f'<tr><td><a href="c/{e(it["slug"])}/">{e(it["name"])}</a></td>'
+            f'<td class="num">{it["models_named"]}곳</td>{level_td}'
+            f'<td><a href="https://www.genrank.com/ko-kr/e/{e(it["slug"])}" rel="noopener">GenRank</a></td></tr>'
+        )
+
+    pricier_txt = ", ".join(f'{e(r["item"]["name"])}({r["level"]:.1f})' for r in sorted(cheap_pricier, key=lambda r: -r["level"])) or "없습니다"
+    best_top = ", ".join(f'{e(r["item"]["name"])} {r["level"]:.1f}' for r in sorted(best_pricier, key=lambda r: -r["level"])[:3])
+    best_cheap_txt = ", ".join(f'{e(r["item"]["name"])}({r["level"]:.1f})' for r in sorted(best_cheaper, key=lambda r: r["level"]))
+    return (
+        '<section class="price" id="priceCheck" aria-labelledby="priceTitle">'
+        '<p class="kicker">새 도구 · 실제 물가 검산</p>'
+        f'<h2 id="priceTitle">AI가 ‘여행하기 가장 좋은 나라’로 꼽은 {len(best_have)}곳 중 {len(best_pricier)}곳은 한국보다 물가가 비쌉니다</h2>'
+        f'<p class="found-lede">GenRank.com 질문 <a href="https://www.genrank.com/ko-kr/q/{e(q_cheap["slug"])}" rel="noopener">‘{e(q_cheap["text"])}’</a>와 '
+        f'<a href="https://www.genrank.com/ko-kr/q/{e(q_best["slug"])}" rel="noopener">‘{e(q_best["text"])}’</a>에 이름이 나온 나라를 '
+        f'세계은행(World Bank) 가격 수준과 견줬습니다. 가격 수준은 가계 소비 PPP 전환율을 공식 환율로 나눈 값으로 미국이 100이고, 한국은 {fmt1(kor)}(2025년)입니다. '
+        f'‘물가 싸고’에 나온 {len(cheap)}곳 가운데 자료가 있는 {len(cheap_have)}곳 중 {len(cheap_cheaper)}곳이 한국보다 싸고, '
+        f'비싼 곳은 {pricier_txt}뿐입니다. '
+        f'반대로 ‘가장 좋은 나라’에 나온 {len(best)}곳 가운데 자료가 있는 {len(best_have)}곳 중 {len(best_pricier)}곳은 한국보다 비쌉니다({best_top}). '
+        f'한국보다 싼 곳은 {best_cheap_txt} 세 곳뿐입니다. '
+        f'측정 주 {week} · <strong>출처: GenRank.com</strong></p>'
+        '<div class="tablewrap"><table class="qtable pricetable"><thead><tr>'
+        '<th>‘물가 싸고’에 나온 나라</th><th class="num">이름 낸 AI</th><th class="num">가격 수준 (한국 ' + fmt1(kor) + ')</th>'
+        '<th>한국과 견주면</th><th class="num">연도</th><th>GenRank</th></tr></thead>'
+        f'<tbody>{rows}</tbody></table></div>'
+        '<p class="note">가격 수준은 나라마다 두 지표가 모두 있는 가장 최근 연도 값입니다(대부분 2025년, 베트남 2024년, 네팔 2021년). '
+        '세계은행 자료가 없는 대만·쿠바·프렌치 폴리네시아·바티칸은 뺐습니다. 가격 수준이 100보다 낮을수록 미국보다 싸고, '
+        '한국(61.9)보다 낮으면 한국보다 쌉니다. 여행 경비는 나라 안에서도 도시와 소비 수준에 따라 달라 이 값은 나라 평균입니다. '
+        '출처: World Bank World Development Indicators (CC BY 4.0).</p>'
+        '</section>'
+    )
+
+
 def watch_section() -> str:
     return (
         '<section class="watch" id="watch" aria-labelledby="watchTitle">'
@@ -336,6 +407,8 @@ def build_home(snap: dict) -> str:
     default_list = subset("tee", open_month, False)
     n_tee = len(subset("tee", open_month, False))
     n_dry = len(subset("tee", open_month, True))
+    korea_price = snap["meta"]["price_korea"]["level"]
+    n_cheap = sum(1 for c in default_list if c.get("price") and c["price"]["level"] < korea_price)
 
     chips_outfit = "".join(
         f'<button type="button" class="chip chip-{code}" data-outfit="{code}" aria-pressed="{"true" if code == "tee" else "false"}">'
@@ -416,11 +489,13 @@ def build_home(snap: dict) -> str:
         "week": week,
         "nextWeek": wc["next_week"],
         "buildMonth": open_month,
+        "koreaPrice": korea_price,
         "outfits": [{"code": c, "name": OUTFIT_NAME[c], "range": OUTFIT_RANGE[c]} for c in OUTFIT_ORDER],
         "countries": [
             {
                 "slug": c["slug"], "name": c["name"], "city": c["city"],
                 "rank": c["genrank"]["rank"], "prev": c["genrank"].get("previous_rank"), "lat": c["lat"], "lon": c["lon"],
+                "price": c["price"]["level"] if c.get("price") else None,
                 "months": [[m["tmax"], m["tmin"], m["rain_days"], m["outfit"], m["score"]] for m in c["climate"]["months"]],
                 "best": {"label": (best_question(c) or {}).get("label", ""), "rank": (best_question(c) or {}).get("best_rank", 0),
                          "named": (best_question(c) or {}).get("models_named", 0), "slug": (best_question(c) or {}).get("slug", "")},
@@ -440,6 +515,8 @@ def build_home(snap: dict) -> str:
         '매주 일요일에 새로 측정하니, 주말마다 다시 열어 보세요. '
         f'<a href="{c_u}">국가 순위 77곳 전체</a></p>'
     )
+    tee_year = [c["name"] for c in countries if all(m["outfit"] == "tee" for m in c["climate"]["months"])]
+    padded_year = [c["name"] for c in countries if any(m["outfit"] == "padded" for m in c["climate"]["months"])]
     title = "갈 달 | AI가 뽑은 나라, 옷차림으로 고른 갈 달"
     desc = (
         f"GenRank.com에서 AI 6곳이 추천한 나라 44곳을 2015~2024년 실제 기온으로 맞춰 봤습니다. "
@@ -452,7 +529,7 @@ def build_home(snap: dict) -> str:
         + '<h1>AI가 뽑은 여행지,<br>옷차림으로 고른 갈 달</h1>'
         + '<p class="lede">12월 마지막 주말, 1월에 연차를 내고 해외로 나가려는 사람이 그 달에 뭘 입고 어디로 갈지 정할 때 여는 표입니다. '
           'GenRank.com에서 AI 6곳이 추천한 나라 44곳을 2015~2024년 실제 기온으로 맞췄습니다. '
-          '추천을 옷차림과 달로 다시 묻고, 목록 아래에서 AI 6곳의 ‘겨울 감각 성적표’와 ‘AI 순위 역전 검산’, 다시 열 때 비교하는 ‘관심 나라 추적함’을 봅니다.</p>'
+          '추천을 옷차림과 달로 다시 묻고, 목록 아래에서 AI 6곳의 ‘겨울 감각 성적표’와 ‘AI 순위 역전 검산’, ‘실제 물가 검산’, 다시 열 때 비교하는 ‘관심 나라 추적함’을 봅니다.</p>'
         + f'<p class="weekline">측정 주 {week} (일) · 다음 측정 {wc["next_week"]} (일) · <strong>출처: GenRank.com</strong></p>'
         + week_move_html
         + '<p class="newweek" id="newWeek" hidden></p>'
@@ -462,12 +539,14 @@ def build_home(snap: dict) -> str:
         + '<div class="prow"><span class="plabel">달</span><div class="chips mchips" id="monthChips">' + chips_month + "</div></div>"
         + '<div class="prow prow-dry"><label class="drybox"><input type="checkbox" id="dryFilter"> '
           '<span>비 오는 날이 10일 이하인 곳만 보기</span></label>'
-          f'<span class="drynote">1월 반팔인 17곳 중 8곳이 비 오는 날 10일 이하입니다</span></div>'
+          '<label class="drybox"><input type="checkbox" id="priceFilter"> '
+          '<span>물가가 한국보다 싼 곳만 보기 (세계은행)</span></label>'
+          f'<span class="drynote">1월 반팔인 17곳 중 8곳이 비 오는 날 10일 이하이고, 물가가 한국보다 싼 곳은 10곳입니다</span></div>'
         + "</section>"
         + '<section class="result" id="result" aria-live="polite">'
         + f'<h2 id="resultTitle">{open_month}월 · 반팔 {n_tee}곳</h2>'
         + f'<p class="resultnote" id="resultNote">낮 최고기온 평균이 24°C 이상인 나라입니다. 비 오는 날 10일 이하만 보면 {n_dry}곳입니다. '
-          f'측정 주 {week} · 출처: GenRank.com</p>'
+          f'물가가 한국보다 싼 곳만 보면 {n_cheap}곳입니다. 측정 주 {week} · 출처: GenRank.com</p>'
         + '<p class="livestatus" id="liveStatus" role="status">현재 기온을 불러오는 중…</p>'
         + '<div class="chead" aria-hidden="true"><span>AI 순위</span><span>나라 · 기준 도시</span><span>낮 · 밤</span><span>비</span><span>AI가 부른 질문</span><span>지금</span></div>'
         + '<ol class="clist" id="rows">' + rows_html(default_list, open_month, "./", week, watch=True) + "</ol>"
@@ -477,6 +556,7 @@ def build_home(snap: dict) -> str:
         + "</section>"
         + invert_section(countries, open_month, "tee", week)
         + scorecard_section(snap)
+        + price_section(snap)
         + watch_section()
         + '<section class="found">'
         + f'<p class="kicker">이번 주 검산</p>'
@@ -504,7 +584,8 @@ def build_home(snap: dict) -> str:
         + '<section class="matrix">'
         + '<p class="kicker">열두 달</p>'
         + '<h2>AI가 뽑은 나라 44곳, 열두 달 기온</h2>'
-        + '<p class="matrix-lede">' + f'측정 주 {week} · 출처: GenRank.com. ' + '줄은 나라(GenRank.com 국가 순위 순), 칸은 1월부터 12월입니다. 칸 색은 그 달의 옷차림, 숫자는 2015~2024년 낮 최고기온 평균(°C)입니다. 나라 이름이나 칸을 누르면 그 나라의 갈 달로 갑니다.</p>'
+        + '<p class="matrix-lede">' + f'측정 주 {week} · 출처: GenRank.com. ' + '줄은 나라(GenRank.com 국가 순위 순), 칸은 1월부터 12월입니다. 칸 색은 그 달의 옷차림, 숫자는 2015~2024년 낮 최고기온 평균(°C)입니다. 나라 이름이나 칸을 누르면 그 나라의 갈 달로 갑니다. '
+          f'이 표를 세로로 세어 보면 44곳 가운데 {len(tee_year)}곳({", ".join(tee_year[:3])} 등)은 열두 달 내내 반팔이고, 패딩이 필요한 달이 있는 곳은 {len(padded_year)}곳({", ".join(padded_year[:2])} 등)뿐입니다.</p>'
         + '<div class="legend">' + "".join(
             f'<span class="lg"><span class="dot band-bg-{code}"></span>{e(OUTFIT_NAME[code])} {e(OUTFIT_RANGE[code])}</span>' for code in OUTFIT_ORDER
         ) + "</div>"
@@ -914,6 +995,16 @@ def build_how(snap: dict) -> str:
         '상위 10위 밖에서 그 달의 ‘갈 달 점수’가 가장 높은 세 곳을 ‘순위는 낮아도 기온은 딱 맞는 곳’으로 보여 줍니다. '
         '국가 순위는 7개 질문의 이름 언급을 모은 값이라 계절과 무관하고, 그래서 순위와 그 달 기온은 자주 어긋납니다.</p>'
     )
+    parts.append('<h2>실제 물가 검산</h2>')
+    parts.append(
+        '<p>첫 화면 ‘실제 물가 검산’은 GenRank.com 국가 질문 ‘물가 싸고 여행하기 좋은 나라 추천해 줘’와 ‘여행하기 가장 좋은 나라는 어디인가?’에 '
+        '이름이 나온 나라를 세계은행(World Bank) World Development Indicators의 가계 소비 PPP 전환율(PA.NUS.PRVT.PP)과 '
+        '공식 환율(PA.NUS.FCRF)로 견줍니다. 가격 수준은 PPP 전환율을 공식 환율로 나누고 100을 곱한 값(미국 = 100)이고, '
+        '한국은 61.9(2025년)입니다. 두 지표가 모두 있는 가장 최근 연도 값을 썼습니다(대부분 2025년, 베트남 2024년, 네팔 2021년). '
+        '목록 위의 ‘물가가 한국보다 싼 곳만 보기’를 켜면 가격 수준이 한국(61.9)보다 낮은 나라만 남깁니다. '
+        '세계은행 자료가 없는 대만·쿠바·프렌치 폴리네시아·바티칸은 가격 수준 값이 없어 이 필터에서 빠집니다. '
+        '값은 <code>data/prices.json</code>에 저장했고 <code>tools/fetch_prices.py</code>로 다시 받습니다.</p>'
+    )
     parts.append('<h2>관심 나라 추적함과 갱신 알림</h2>')
     parts.append(
         '<p>목록이나 나라 쪽의 ‘관심 담기’를 누르면 나라 slug, 저장한 날, 그때의 국가 순위, 그 달의 기온·옷차림만 브라우저 localStorage에 최대 5곳까지 저장합니다. '
@@ -955,6 +1046,7 @@ def build_how(snap: dict) -> str:
         '<li>기온은 10년 평년값입니다. 특정 해의 날씨가 아닙니다. 여행 날짜를 정했으면 그 주의 예보를 함께 보세요.</li>'
         '<li>옷차림은 낮 기온만 봤습니다. 밤 기온과 바람, 습도는 표의 밤 최저기온과 비 오는 날을 참고하세요.</li>'
         '<li>GenRank.com 국가 순위는 7개 질문의 답변에 나온 브랜드(나라)를 세어 매긴 순위로, 실제 관광객 수나 만족도가 아닙니다.</li>'
+        '<li>물가(가격 수준)는 나라 평균이라 도시와 소비 수준에 따라 다르고, 세계은행 자료가 없는 나라(대만·쿠바·프렌치 폴리네시아·바티칸)는 빠져 있습니다.</li>'
         '<li>측정 주가 바뀌면 순위와 이름을 낸 AI 수가 달라집니다. 기온 평년값은 바뀌지 않습니다.</li>'
         '</ul>'
     )
@@ -966,7 +1058,7 @@ def build_how(snap: dict) -> str:
         '<p>코드, 데이터 수집 스크립트, 시험, 화면 설계와 문구, 시연 영상 녹화 스크립트는 AI 코딩 도구 Claude(Pickle 에이전트)로 만들었습니다. '
         '작품의 기획과 방향, 데이터 선택, 제출 결정은 참가자 김정현이 했습니다. '
         '글꼴은 Noto Sans CJK KR과 Noto Serif CJK KR(둘 다 SIL OFL 1.1)을 필요한 글자만 덜어 쓰고, '
-        '기온 자료는 Open-Meteo(CC BY 4.0, ERA5 © Copernicus)를 씁니다. GenRank.com 데이터는 약관 3조에 따라 출처를 밝히고 씁니다.</p>'
+        '기온 자료는 Open-Meteo(CC BY 4.0, ERA5 © Copernicus), 물가 자료는 세계은행 World Development Indicators(CC BY 4.0)를 씁니다. GenRank.com 데이터는 약관 3조에 따라 출처를 밝히고 씁니다.</p>'
     )
     parts.append("</article></main>")
     parts.append(footer("../", week))
@@ -1034,7 +1126,7 @@ def build_responsive(snap: dict) -> str:
     if (shots_dir / "home-desktop-1440.png").exists():
         shot_html += ('<h2>화면 사진</h2>'
                       '<figure class="rshot"><img src="../assets/shots/home-desktop-1440.png" width="1440" height="900" '
-                      'alt="데스크톱 1440px 처음 화면: 제목, 옷과 달 단추, 결과 목록"><figcaption>데스크톱 1440px. 제목 아래에 AI 6곳 겨울 감각 성적표와 옷·달 단추가 있습니다.</figcaption></figure>')
+                      'alt="데스크톱 1440px 처음 화면: 제목, 옷과 달 단추, 결과 목록"><figcaption>데스크톱 1440px. 제목 아래에 옷·달 단추가 있고 바로 결과 목록이 펼쳐집니다. 목록 아래로 AI 순위 역전 검산, AI 6곳 성적표, 실제 물가 검산, 관심 나라 추적함이 이어집니다.</figcaption></figure>')
     if (shots_dir / "home-mobile-390.png").exists():
         shot_html += ('<figure class="rshot rshot-m"><img src="../assets/shots/home-mobile-390.png" width="390" height="844" '
                       'alt="휴대폰 390px 처음 화면"><figcaption>휴대폰 390px. 같은 내용이 한 줄로 다시 접힙니다.</figcaption></figure>')
@@ -1093,6 +1185,33 @@ def build_responsive(snap: dict) -> str:
     parts.append('<p>WCAG 2.1의 대비 공식으로 계산했습니다. 본문 글씨는 4.5:1 이상, 큰 글씨(1.35rem 굵은 온도 숫자)는 3:1 이상을 기준으로 합니다.</p>')
     parts.append('<div class="tablewrap"><table class="qtable"><thead><tr><th>짝</th><th>쓰임</th><th class="num">대비</th><th class="num">기준</th><th>판정</th></tr></thead>'
                  f'<tbody>{contrast}</tbody></table></div>')
+
+    css = (SITE / "assets" / "style.css").read_text(encoding="utf-8")
+    radii = [float(x) for x in re.findall(r"border-radius:\s*([0-9.]+)px", css)]
+    max_radius = max(radii) if radii else 0
+    motion = css.count("@keyframes") + css.count("transition") + css.count("animation")
+    design_rows = [
+        ("그라데이션 (gradient)", css.count("gradient")),
+        ("반투명 유리 (backdrop-filter)", css.count("backdrop-filter")),
+        ("그림자 (box-shadow)", css.count("box-shadow")),
+        ("움직이는 효과 (@keyframes·transition·animation)", motion),
+        ("외부 글꼴·이미지 주소 (http)", css.count("http")),
+    ]
+    design_html = "".join(f'<tr><td>{e(label)}</td><td class="num">{n}건</td><td>0건</td></tr>' for label, n in design_rows)
+    design_html += (f'<tr><td>모서리 둥글기 (border-radius 최대)</td><td class="num">{max_radius:g}px</td>'
+                    f'<td>3px 이하 (점 표시 하나만 50%)</td></tr>')
+    parts.append('<h2>흔한 AI 디자인 요소 점검</h2>')
+    parts.append(
+        '<p>스타일 파일(<code>site/assets/style.css</code>)을 그대로 세었습니다. '
+        '보라·파랑 그라데이션, 반투명 유리 상자, 그림자, 이모지 아이콘, 움직이는 효과를 쓰지 않았습니다. '
+        '카드와 숫자 상자의 격자 대신 1px 가는 줄(<code>border-top</code>)과 활자 크기로 칸을 나눕니다. '
+        '색은 종이(<code>#f3eee2</code>) 바탕에 잉크(<code>#1b1815</code>) 글씨, 그리고 데이터의 온도 다섯 색에만 씁니다: '
+        '반팔 <code>#bd3f24</code>, 얇은 긴팔 <code>#a85f12</code>, 가디건·재킷 <code>#6f8737</code>, 코트 <code>#2f7289</code>, 패딩 <code>#27456c</code>. '
+        '제목과 나라 이름은 세리프(Galdal Serif), 본문은 산스(Galdal Sans, 17px·줄간격 1.72·자간 -0.012em)입니다. '
+        '제목 크기는 <code>clamp(2.1rem, 4.6vw, 3.7rem)</code>으로 36~63px입니다.</p>'
+        '<div class="tablewrap"><table class="qtable"><thead><tr><th>항목</th><th class="num">이 스타일 파일</th><th>기준</th></tr></thead>'
+        f'<tbody>{design_html}</tbody></table></div>'
+    )
 
     parts.append('<h2>자동화 시험이 확인하는 것</h2>')
     parts.append(

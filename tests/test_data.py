@@ -329,3 +329,40 @@ def test_inversion_december_tee_and_empty_case():
     dry = inversion(COUNTRIES_DATA, 1, "tee", dry=True)
     assert dry["pool"] == 8
     assert [c["name"] for c in dry["hidden"]] == ["아랍에미리트", "라오스", "인도"]
+
+
+def test_price_level_snapshot_facts():
+    meta = SNAP["meta"]
+    assert "World Bank" in meta["price_source"] and "CC BY 4.0" in meta["price_source"]
+    assert meta["price_korea"] == {"level": 61.9, "year": 2025}
+    have = [c for c in COUNTRIES_DATA if c["price"]]
+    assert len(have) == 40
+    assert sorted(c["name"] for c in COUNTRIES_DATA if not c["price"]) == ["대만", "바티칸", "쿠바", "프렌치 폴리네시아"]
+    assert BY_SLUG["인도"]["price"] == {"level": 22.8, "year": 2025}
+    assert BY_SLUG["포르투갈"]["price"] == {"level": 64.9, "year": 2025}
+    assert BY_SLUG["스위스"]["price"]["level"] == 128.2
+    assert BY_SLUG["아이슬란드"]["price"]["level"] == 129.7
+    assert BY_SLUG["베트남"]["price"] == {"level": 29.6, "year": 2024}
+    assert BY_SLUG["네팔"]["price"] == {"level": 28.6, "year": 2021}
+    # 미국이 100, 한국이 61.9로 가장 비싼 나라가 가장 낮은 나라보다 크다
+    assert BY_SLUG["미국"]["price"]["level"] == 100.0
+
+
+def test_price_question_contrast_facts():
+    kor = SNAP["meta"]["price_korea"]["level"]
+    cheap = QUESTION_BY_SLUG["travel-countries-best-general-4"]
+    best = QUESTION_BY_SLUG["countries-visit-ko"]
+    assert len(cheap["items"]) == 21
+    cheap_have = [it for it in cheap["items"] if BY_SLUG[it["slug"]]["price"]]
+    assert len(cheap_have) == 20
+    assert [it["name"] for it in cheap_have if BY_SLUG[it["slug"]]["price"]["level"] > kor] == ["포르투갈"]
+    assert len([it for it in cheap_have if BY_SLUG[it["slug"]]["price"]["level"] < kor]) == 19
+    assert len(best["items"]) == 18
+    best_have = [it for it in best["items"] if BY_SLUG[it["slug"]]["price"]]
+    assert len(best_have) == 17
+    assert sum(1 for it in best_have if BY_SLUG[it["slug"]]["price"]["level"] > kor) == 14
+    assert {it["name"] for it in best_have if BY_SLUG[it["slug"]]["price"]["level"] < kor} == {"태국", "베트남", "튀르키예"}
+    # 12월 반팔 17곳 중 물가가 한국보다 싼 곳 10곳 (한 집계 기준을 화면과 함께 고정)
+    dec_tee = [c for c in COUNTRIES_DATA if c["climate"]["months"][11]["outfit"] == "tee"]
+    assert len(dec_tee) == 17
+    assert sum(1 for c in dec_tee if c["price"] and c["price"]["level"] < kor) == 10

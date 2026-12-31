@@ -592,3 +592,66 @@ def test_price_filter_restored_from_url(browser, server):
     assert page.locator("#rows li.crow").count() == 10
     assert page.locator("#resultTitle").inner_text() == "1월 · 반팔 10곳 · 물가가 한국보다 싼 곳"
     ctx.close()
+
+
+# ---- V6: 종이 인형 옷 입히기 ----
+
+
+def test_paper_doll_changes_outfit_with_chips(browser, server):
+    ctx, page, w = open_page(browser, "/")
+    doll = page.locator("#doll")
+    assert doll.get_attribute("data-outfit") == "tee"
+    assert "반팔 차림" in page.locator("#dollCaption").inner_text()
+    # 처음에는 반팔 옷 그룹만 보인다
+    assert page.locator("#doll .of-tee").is_visible()
+    assert not page.locator("#doll .of-padded").is_visible()
+    y_doll = doll.bounding_box()["y"]
+    y_chips = page.locator("#outfitChips").bounding_box()["y"]
+    assert y_doll < 900 and y_chips < 900  # 1440x900 첫 화면 안에 인형과 단추가 함께 있다
+
+    page.locator('.mchip[data-month="1"]').click()
+    page.locator('.chip[data-outfit="jacket"]').click()
+    page.wait_for_timeout(200)
+    assert doll.get_attribute("data-outfit") == "jacket"
+    assert page.locator("#dollCaption").inner_text() == "1월 · 가디건·재킷 차림"
+    assert page.locator("#dollNote").inner_text() == "44곳 중 6곳이 이 차림입니다"
+    assert page.locator("#doll .of-jacket").is_visible()
+    assert not page.locator("#doll .of-tee").is_visible()
+
+    page.locator('.chip[data-outfit="padded"]').click()
+    page.wait_for_timeout(200)
+    assert doll.get_attribute("data-outfit") == "padded"
+    assert "패딩 차림" in page.locator("#dollCaption").inner_text()
+    assert page.locator("#doll .of-padded").is_visible()
+    assert "aria-label" in doll.evaluate("el => ({'aria-label': el.getAttribute('aria-label')})")
+    w.clean()
+    ctx.close()
+
+
+def test_paper_doll_url_state_and_mobile(browser, server):
+    ctx, page, w = open_page(browser, "/?outfit=coat&month=2")
+    assert page.locator("#doll").get_attribute("data-outfit") == "coat"
+    assert page.locator("#dollCaption").inner_text() == "2월 · 코트 차림"
+    assert page.locator("#doll .of-coat").is_visible()
+    ctx.close()
+
+    ctx, page, w = open_page(browser, "/", width=390, height=844)
+    # 휴대폰: 인형 그림은 숨기고 설명 줄만 보이며, 옷 단추가 첫 화면 안에 있다
+    assert not page.locator("#doll svg").is_visible()
+    assert page.locator("#dollCaption").is_visible()
+    assert page.locator("#outfitChips").bounding_box()["y"] < 844
+    assert page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 1
+    w.clean()
+    ctx.close()
+
+
+def test_clothing_section_on_home(browser, server):
+    ctx, page, w = open_page(browser, "/")
+    sec = page.locator("#clothing")
+    sec.scroll_into_view_if_needed()
+    assert "말한 답은 4편" in sec.inner_text()
+    assert sec.locator("table.clothingtable tbody tr").count() == 4
+    assert "50,516자" in sec.inner_text()
+    assert "가벼운 자켓이나 가디건" in sec.inner_text()
+    w.clean()
+    ctx.close()

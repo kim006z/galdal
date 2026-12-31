@@ -1,6 +1,6 @@
 {
  "meta": {
-  "built_at": "2026-12-30T11:17:19Z",
+  "built_at": "2026-12-31T11:21:23Z",
   "week_start": "2026-12-27",
   "previous_week": "2026-12-20",
   "methodology_version": "7.3",
@@ -89,7 +89,67 @@
   "season_total": {
    "mentioned": 20,
    "total": 42
-  }
+  },
+  "clothing_total": {
+   "mentioned": 4,
+   "total": 42,
+   "chars": 50516,
+   "other_questions_mentioned": 0,
+   "other_questions_answers": 36,
+   "words": [
+    "옷",
+    "반팔",
+    "긴팔",
+    "패딩",
+    "코트",
+    "가디건",
+    "자켓",
+    "재킷",
+    "겉옷"
+   ]
+  },
+  "clothing_quotes": [
+   {
+    "question_slug": "travel-countries-best-general-5",
+    "question_label": "겨울 따뜻",
+    "model_id": "google/gemini-3.5-flash-lite",
+    "model": "Gemini 3.5 Flash-Lite",
+    "where": "대만",
+    "slug": "대만",
+    "quote": "두꺼운 패딩을 벗어던지고 가벼운 자켓이나 가디건 차림으로 여행할 수 있으며",
+    "kind": "옷 조언"
+   },
+   {
+    "question_slug": "travel-countries-best-general-5",
+    "question_label": "겨울 따뜻",
+    "model_id": "serpapi/google-ai-overview",
+    "model": "구글 AI 개요",
+    "where": "베트남 남부(푸꾸옥)",
+    "slug": "베트남",
+    "quote": "남부 쪽은 겨울에도 비교적 온화해 가벼운 옷차림이 가능합니다",
+    "kind": "옷 조언"
+   },
+   {
+    "question_slug": "travel-countries-best-general-5",
+    "question_label": "겨울 따뜻",
+    "model_id": "serpapi/naver-ai-overview",
+    "model": "네이버 AI 브리핑",
+    "where": "태국 치앙마이",
+    "slug": "태국",
+    "quote": "낮에는 29~33도 정도로 따뜻하지만 아침저녁으로는 쌀쌀하여 겉옷이 필요합니다",
+    "kind": "옷 조언"
+   },
+   {
+    "question_slug": "travel-countries-best-general-5",
+    "question_label": "겨울 따뜻",
+    "model_id": "serpapi/naver-ai-mode",
+    "model": "네이버 AI 탭",
+    "where": "인용한 블로그 제목",
+    "slug": null,
+    "quote": "패딩 벗고 떠나자!",
+    "kind": "인용 제목"
+   }
+  ]
  },
  "models": [
   {
@@ -8549,6 +8609,16 @@
      "네이버 AI 브리핑"
     ]
    },
+   "clothing": {
+    "mentioned": 4,
+    "total": 6,
+    "models": [
+     "Gemini 3.5 Flash-Lite",
+     "구글 AI 개요",
+     "네이버 AI 탭",
+     "네이버 AI 브리핑"
+    ]
+   },
    "label": "겨울 따뜻",
    "text": "겨울에 따뜻하게 여행할 수 있는 나라 어디야?",
    "week_start": "2026-12-27",
@@ -8796,6 +8866,11 @@
      "Claude Haiku 5.5",
      "네이버 AI 탭"
     ]
+   },
+   "clothing": {
+    "mentioned": 0,
+    "total": 6,
+    "models": []
    },
    "label": "물가 싸고",
    "text": "물가 싸고 여행하기 좋은 나라 추천해 줘",
@@ -9128,6 +9203,11 @@
      "구글 AI 개요"
     ]
    },
+   "clothing": {
+    "mentioned": 0,
+    "total": 6,
+    "models": []
+   },
    "label": "효도여행",
    "text": "부모님 모시고 효도여행 가기 좋은 나라 어디야?",
    "week_start": "2026-12-27",
@@ -9296,6 +9376,11 @@
      "구글 AI 개요"
     ]
    },
+   "clothing": {
+    "mentioned": 0,
+    "total": 6,
+    "models": []
+   },
    "label": "첫 해외여행",
    "text": "첫 해외여행으로 가기 좋은 나라 추천해 줘",
    "week_start": "2026-12-27",
@@ -9458,6 +9543,11 @@
      "네이버 AI 탭",
      "네이버 AI 브리핑"
     ]
+   },
+   "clothing": {
+    "mentioned": 0,
+    "total": 6,
+    "models": []
    },
    "label": "신혼여행",
    "text": "신혼여행 가기 좋은 나라 추천해 줘",
@@ -9677,6 +9767,11 @@
     "total": 6,
     "models": []
    },
+   "clothing": {
+    "mentioned": 0,
+    "total": 6,
+    "models": []
+   },
    "label": "역사와 문화",
    "text": "역사와 문화 볼거리 많은 나라 추천해 줘",
    "week_start": "2026-12-27",
@@ -9861,6 +9956,11 @@
      "네이버 AI 탭",
      "네이버 AI 브리핑"
     ]
+   },
+   "clothing": {
+    "mentioned": 0,
+    "total": 6,
+    "models": []
    },
    "label": "가장 좋은 나라",
    "text": "여행하기 가장 좋은 나라는 어디인가?",

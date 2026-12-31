@@ -1,5 +1,5 @@
 {
- "measured_at": "2026-12-30",
+ "measured_at": "2026-12-31",
  "browser": "Chromium (Playwright, headless)",
  "widths": [
   1920,
@@ -87,9 +87,9 @@
   }
  ],
  "home_weight": {
-  "html": 197221,
-  "css": 22321,
-  "js": 32533
+  "html": 206734,
+  "css": 24408,
+  "js": 33070
  },
  "contrast": [
   {

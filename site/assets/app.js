@@ -61,7 +61,10 @@
     watchCount: document.getElementById("watchCount"),
     watchMsg: document.getElementById("watchMsg"),
     watchTopMsg: document.getElementById("watchTopMsg"),
-    watchIcs: document.getElementById("watchIcs")
+    watchIcs: document.getElementById("watchIcs"),
+    doll: document.getElementById("doll"),
+    dollCaption: document.getElementById("dollCaption"),
+    dollNote: document.getElementById("dollNote")
   };
 
   var live = {}; // slug -> {temp, code, local}
@@ -389,6 +392,14 @@
     var list = filtered();
     var m = state.month - 1;
     var name = OUTFIT_NAME[state.outfit];
+    var sameMonth = data.countries.filter(function (c) { return c.months[m][3] === state.outfit; });
+
+    if (el.doll) {
+      el.doll.setAttribute("data-outfit", state.outfit);
+      el.doll.setAttribute("aria-label", state.month + "월 " + name + " 차림 종이 인형");
+    }
+    if (el.dollCaption) el.dollCaption.textContent = state.month + "월 · " + name + " 차림";
+    if (el.dollNote) el.dollNote.textContent = "44곳 중 " + sameMonth.length + "곳이 이 차림입니다";
 
     if (el.outfitWrap) {
       Array.prototype.forEach.call(el.outfitWrap.querySelectorAll(".chip"), function (b) {
@@ -408,7 +419,6 @@
     }
     if (el.note) {
       var base = "낮 최고기온 평균이 " + OUTFIT_RANGE[state.outfit] + "인 나라입니다.";
-      var sameMonth = data.countries.filter(function (c) { return c.months[m][3] === state.outfit; });
       var dryCount = sameMonth.filter(function (c) { return c.months[m][2] <= 10; }).length;
       var cheapCount = sameMonth.filter(isCheap).length;
       if (state.dry) {

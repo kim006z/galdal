@@ -376,7 +376,7 @@ def test_home_scorecard_facts():
     assert "GPT-6 Luna" in html and "네이버 AI 탭" in html and "구글 AI 개요" in html
     assert "1월 평균 낮 최고 30°C" in html and "1월 평균 낮 최고 26.1°C" in html
     # 옷·달 단추와 목록이 먼저(first screen) 오고 성적표는 목록 아래에 온다
-    assert html.index("id=\"outfitChips\"") < html.index("id=\"rows\"") < html.index("id=\"invert\"") < html.index("id=\"winterScore\"") < html.index("id=\"watch\"")
+    assert html.index("id=\"outfitChips\"") < html.index("id=\"rows\"") < html.index("id=\"watch\"") < html.index("id=\"invert\"") < html.index("id=\"winterScore\"")
 
 
 def test_home_invert_section_default_month():
@@ -488,4 +488,37 @@ def test_responsive_design_evidence_and_caption():
     assert "그라데이션 (gradient)" in html
     assert "0건" in html
     assert "제목 아래에 AI 6곳 겨울 감각 성적표" not in html
-    assert "옷·달 단추가 있고 바로 결과 목록이 펼쳐집니다" in html
+    assert "옷·달 단추와 결과 목록이 펼쳐집니다" in html
+    # V6: 종이 인형 설명과 스타일 코드 조각
+    assert "종이 인형 옷 입히기 (V6)" in html
+    assert '.doll[data-outfit="padded"] .of-padded { display: inline; }' in html
+    assert ".hero .doll svg { display: none; }" in html
+
+
+# ---- V6: 종이 인형 옷 입히기, AI가 옷을 말한 답 4편 ----
+
+
+def test_home_doll_and_clothing_fact():
+    html = (SITE / "index.html").read_text(encoding="utf-8")
+    # 인형은 첫 화면(히어로) 안에, 옷·달 단추보다 앞에 있다
+    assert html.index('id="doll"') < html.index('id="outfitChips"') < html.index('id="rows"')
+    assert 'class="doll"' in html and 'data-outfit="tee"' in html
+    for code in ("tee", "long", "jacket", "coat", "padded"):
+        assert f'class="ofit of-{code}"' in html
+    assert 'id="dollCaption"' in html and "12월 · 반팔 차림" in html
+    assert 'id="dollNote"' in html and "44곳 중 17곳이 이 차림입니다" in html
+    assert "528벌" in html and "42편에서 옷을 말한 답은 4편" in html
+    # 새 발견: 42편 50,516자, 옷 낱말이 나온 답 4편, 나머지 질문 36편에는 0편
+    assert 'id="clothing"' in html
+    assert "AI 6곳이 나라 추천 답 42편에서 ‘뭘 입을지’를 말한 답은 4편" in html
+    assert "50,516자" in html and "나머지 질문 6개의 답 36편에는 0편입니다" in html
+    assert "두꺼운 패딩을 벗어던지고 가벼운 자켓이나 가디건 차림으로 여행할 수 있으며" in html
+    assert "남부 쪽은 겨울에도 비교적 온화해 가벼운 옷차림이 가능합니다" in html
+    assert "아침저녁으로는 쌀쌀하여 겉옷이 필요합니다" in html
+    assert "패딩 벗고 떠나자!" in html
+    assert "우리가 잰 곳은 방콕. 치앙마이는 재지 않았습니다" in html
+    assert html.index('id="rows"') < html.index('id="watch"') < html.index('id="clothing"')
+    # 휴대폰에서는 단추가 먼저 보이도록 인형 그림을 숨기고 설명 줄만 남긴다
+    css = (SITE / "assets" / "style.css").read_text(encoding="utf-8")
+    assert ".hero .doll svg { display: none; }" in css
+    assert ".doll[data-outfit=\"padded\"] .of-padded { display: inline; }" in css

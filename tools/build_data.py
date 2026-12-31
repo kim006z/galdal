@@ -58,6 +58,46 @@ MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
 # AI 답변 원문에서 시기(달, 계절, 건기·우기, 시즌)를 말했는지 세는 정규식
 SEASON_RE = re.compile(r"(\d{1,2}\s*월|겨울|여름|봄|가을|건기|우기|시즌|성수기|비수기|단풍|벚꽃|연중|사계절)")
 
+# AI 답변 원문에서 옷(복장)을 말했는지 세는 정규식. 낱말 그대로만 센다.
+CLOTHING_RE = re.compile(r"(옷|반팔|긴팔|패딩|코트|가디건|자켓|재킷|겉옷)")
+
+# 옷 낱말이 나온 답 4편에서, 그 문장이 어느 나라 이야기인지와 확인한 문장을 적어 둔다.
+# quote 는 답변 원문에 그대로 들어 있는 문장(조각)이어야 한다.
+CLOTHING_CONTEXT = {
+    ("travel-countries-best-general-5", "google/gemini-3.5-flash-lite"): {
+        "where": "대만",
+        "slug": "대만",
+        "quote": "두꺼운 패딩을 벗어던지고 가벼운 자켓이나 가디건 차림으로 여행할 수 있으며",
+        "kind": "옷 조언",
+    },
+    ("travel-countries-best-general-5", "serpapi/google-ai-overview"): {
+        "where": "베트남 남부(푸꾸옥)",
+        "slug": "베트남",
+        "quote": "남부 쪽은 겨울에도 비교적 온화해 가벼운 옷차림이 가능합니다",
+        "kind": "옷 조언",
+    },
+    ("travel-countries-best-general-5", "serpapi/naver-ai-overview"): {
+        "where": "태국 치앙마이",
+        "slug": "태국",
+        "quote": "낮에는 29~33도 정도로 따뜻하지만 아침저녁으로는 쌀쌀하여 겉옷이 필요합니다",
+        "kind": "옷 조언",
+    },
+    ("travel-countries-best-general-5", "serpapi/naver-ai-mode"): {
+        "where": "인용한 블로그 제목",
+        "slug": None,
+        "quote": "패딩 벗고 떠나자!",
+        "kind": "인용 제목",
+    },
+}
+
+
+def normalize_quote(text: str) -> str:
+    """마크다운 이스케이프(\\~)와 굵은글씨(**), 곧은따옴표를 걷어 내고 견준다."""
+    text = text.replace("\\~", "~").replace("**", "")
+    text = text.replace("&quot;", '"').replace("“", '"').replace("”", '"')
+    text = re.sub(r"\s*~\s*", "~", text)
+    return re.sub(r"\s+", " ", text).strip()
+
 
 def load(name: str) -> dict:
     return json.loads((RAW / f"{name}.json").read_text(encoding="utf-8"))
@@ -146,9 +186,12 @@ def main() -> int:
             })
         items.sort(key=lambda x: (x["best_rank"], -x["models_named"], x["name"]))
         season_models = [MODEL_LABELS.get(r["model_id"], r["model_id"]) for r in q["responses"] if SEASON_RE.search(r.get("response_text", ""))]
+        clothing_hits = [r for r in q["responses"] if CLOTHING_RE.search(r.get("response_text", ""))]
+        clothing_models = [MODEL_LABELS.get(r["model_id"], r["model_id"]) for r in clothing_hits]
         questions.append({
             "slug": slug,
             "season": {"mentioned": len(season_models), "total": len(q["responses"]), "models": season_models},
+            "clothing": {"mentioned": len(clothing_models), "total": len(q["responses"]), "models": clothing_models},
             "label": QUESTION_LABELS[slug],
             "text": text,
             "week_start": q_week,
@@ -158,6 +201,32 @@ def main() -> int:
                         "api_name": m["name"], "weight": m["weight"]} for m in q.get("models", [])],
             "items": items,
         })
+
+    # AI 답변 42편의 글자 수와, 옷 낱말이 나온 답 4편의 문장 확인
+    clothing_chars = 0
+    clothing_quotes = []
+    for slug in QUESTION_ORDER:
+        q_raw = load(f"q_{slug}")
+        for resp in q_raw["responses"]:
+            text = resp.get("response_text", "")
+            clothing_chars += len(text)
+            if not CLOTHING_RE.search(text):
+                continue
+            ctx = CLOTHING_CONTEXT.get((slug, resp["model_id"]))
+            assert ctx is not None, (slug, resp["model_id"])
+            assert normalize_quote(ctx["quote"]) in normalize_quote(text), (slug, resp["model_id"])
+            clothing_quotes.append({
+                "question_slug": slug,
+                "question_label": QUESTION_LABELS[slug],
+                "model_id": resp["model_id"],
+                "model": MODEL_LABELS.get(resp["model_id"], resp["model_id"]),
+                "where": ctx["where"],
+                "slug": ctx["slug"],
+                "quote": ctx["quote"],
+                "kind": ctx["kind"],
+            })
+    # 옷 조언을 먼저, 인용 제목을 뒤에
+    clothing_quotes.sort(key=lambda x: (0 if x["kind"] == "옷 조언" else 1, QUESTION_ORDER.index(x["question_slug"])))
 
     # 국가별 기후 + AI 근거
     countries = []
@@ -253,6 +322,15 @@ def main() -> int:
             "snapshot_requests": len(manifest.get("requests", [])),
             "week_changes": week_changes,
             "season_total": {"mentioned": sum(q["season"]["mentioned"] for q in questions), "total": sum(q["season"]["total"] for q in questions)},
+            "clothing_total": {
+                "mentioned": sum(q["clothing"]["mentioned"] for q in questions),
+                "total": sum(q["clothing"]["total"] for q in questions),
+                "chars": clothing_chars,
+                "other_questions_mentioned": sum(q["clothing"]["mentioned"] for q in questions if q["slug"] != "travel-countries-best-general-5"),
+                "other_questions_answers": sum(q["clothing"]["total"] for q in questions if q["slug"] != "travel-countries-best-general-5"),
+                "words": ["옷", "반팔", "긴팔", "패딩", "코트", "가디건", "자켓", "재킷", "겉옷"],
+            },
+            "clothing_quotes": clothing_quotes,
         },
         "models": [{"id": m["model_id"], "name": MODEL_LABELS.get(m["model_id"], m["name"]),
                     "api_name": m["name"], "provider": m["provider"], "weight": m["weight"]}

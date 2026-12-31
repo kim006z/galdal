@@ -366,3 +366,35 @@ def test_price_question_contrast_facts():
     dec_tee = [c for c in COUNTRIES_DATA if c["climate"]["months"][11]["outfit"] == "tee"]
     assert len(dec_tee) == 17
     assert sum(1 for c in dec_tee if c["price"] and c["price"]["level"] < kor) == 10
+
+
+def test_clothing_mention_stats():
+    meta = SNAP["meta"]
+    ct = meta["clothing_total"]
+    assert ct["mentioned"] == 4 and ct["total"] == 42
+    assert ct["chars"] == 50516
+    assert ct["other_questions_mentioned"] == 0 and ct["other_questions_answers"] == 36
+    assert "겉옷" in ct["words"] and "옷" in ct["words"]
+    by = {q["label"]: q["clothing"] for q in QUESTIONS}
+    assert by["겨울 따뜻"]["mentioned"] == 4
+    assert by["물가 싸고"]["mentioned"] == 0
+    assert sum(q["clothing"]["mentioned"] for q in QUESTIONS) == 4
+    for q in QUESTIONS:
+        assert q["clothing"]["total"] == 6
+        assert len(q["clothing"]["models"]) == q["clothing"]["mentioned"]
+    assert by["겨울 따뜻"]["models"] == ["Gemini 3.5 Flash-Lite", "구글 AI 개요", "네이버 AI 탭", "네이버 AI 브리핑"]
+
+
+def test_clothing_quotes_are_real_sentences():
+    from build_data import normalize_quote
+    quotes = SNAP["meta"]["clothing_quotes"]
+    assert [q["model"] for q in quotes] == ["Gemini 3.5 Flash-Lite", "구글 AI 개요", "네이버 AI 브리핑", "네이버 AI 탭"]
+    assert [q["kind"] for q in quotes] == ["옷 조언", "옷 조언", "옷 조언", "인용 제목"]
+    assert [q["slug"] for q in quotes] == ["대만", "베트남", "태국", None]
+    assert [q["where"] for q in quotes] == ["대만", "베트남 남부(푸꾸옥)", "태국 치앙마이", "인용한 블로그 제목"]
+    assert all(q["question_slug"] == "travel-countries-best-general-5" for q in quotes)
+    assert normalize_quote("낮에는 29 \\~ 33도") == normalize_quote("낮에는 29~33도")
+    # 화면에 쓰는 옷 한마디가 10년 기온과 견줄 수 있는 나라를 가리킨다
+    for q in quotes:
+        if q["slug"]:
+            assert q["slug"] in BY_SLUG

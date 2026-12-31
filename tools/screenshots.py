@@ -82,6 +82,7 @@ def main() -> int:
         page.goto(base + "/", wait_until="networkidle")
         page.wait_for_timeout(500)
         page.locator("section.season").screenshot(path=str(OUT / "season-1440.png"))
+        page.locator("section#clothing").screenshot(path=str(OUT / "clothing-1440.png"))
         page.locator("section.matrix .matrixwrap").screenshot(path=str(OUT / "matrix-1440.png"))
         # 화면 점검 쪽
         page.goto(base + "/responsive/", wait_until="networkidle")

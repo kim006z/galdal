@@ -216,6 +216,119 @@ def rows_html(countries: list[dict], month: int, root: str, week: str, watch: bo
     return "".join(row_html(c, month, root, week, watch) for c in countries)
 
 
+def doll_svg(outfit: str = "tee") -> str:
+    """종이 인형: 옷 다섯 벌을 겹쳐 두고, 고른 벌만 보이게 한다 (CSS .doll[data-outfit])."""
+    ink = 'stroke="#1b1815" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"'
+    skin = '#f4dfc8'
+    hair = '#2e241d'
+    return (
+        f'<svg class="dollsvg" viewBox="0 0 140 262" width="140" height="262" aria-hidden="true" focusable="false">'
+        f'<ellipse cx="70" cy="40" rx="25" ry="26" fill="{hair}"/>'
+        # 팔·다리·손·얼굴 (옷 뒤에 깔리는 몸)
+        f'<rect x="29" y="70" width="9" height="64" rx="4.5" fill="{skin}" {ink}/>'
+        f'<rect x="102" y="70" width="9" height="64" rx="4.5" fill="{skin}" {ink}/>'
+        f'<circle cx="33.5" cy="137" r="5.5" fill="{skin}" {ink}/>'
+        f'<circle cx="106.5" cy="137" r="5.5" fill="{skin}" {ink}/>'
+        f'<rect x="56" y="126" width="12" height="102" rx="3" fill="{skin}" {ink}/>'
+        f'<rect x="72" y="126" width="12" height="102" rx="3" fill="{skin}" {ink}/>'
+        f'<rect x="51" y="225" width="19" height="11" rx="4" fill="#1b1815"/>'
+        f'<rect x="70" y="225" width="19" height="11" rx="4" fill="#1b1815"/>'
+        f'<circle cx="70" cy="42" r="19" fill="{skin}" {ink}/>'
+        f'<path d="M51 40 Q57 17 70 17 Q83 17 89 40 Q82 27 70 27 Q58 27 51 40 Z" fill="{hair}"/>'
+        f'<circle cx="63" cy="44" r="2" fill="#1b1815"/><circle cx="77" cy="44" r="2" fill="#1b1815"/>'
+        f'<path d="M66 51 Q70 54.5 74 51" fill="none" {ink}/>'
+        f'<rect x="64" y="58" width="12" height="9" fill="{skin}" {ink}/>'
+        # 반바 차림
+        f'<g class="ofit of-tee">'
+        f'<path d="M54 150 L86 150 L86 122 L54 122 Z" fill="var(--tee)" {ink}/>'
+        f'<path d="M54 122 L68 122 L68 150 M86 122 L72 122 L72 150" fill="none" {ink}/>'
+        f'<path d="M54 64 Q70 58 86 64 L101 76 L93 91 L86 78 L86 122 L54 122 L54 78 L47 91 L39 76 Z" fill="var(--tee)" {ink}/>'
+        f'<path d="M62 63 Q70 72 78 63" fill="none" {ink}/>'
+        '</g>'
+        # 얇은 긴팔 차림
+        f'<g class="ofit of-long">'
+        f'<path d="M54 122 L86 122 L86 221 L72 221 L70 150 L68 221 L54 221 Z" fill="var(--long)" {ink}/>'
+        f'<path d="M54 64 Q70 58 86 64 L99 74 L105 128 L92 131 L86 78 L86 122 L54 122 L54 78 L48 131 L35 128 L41 74 Z" fill="var(--long)" {ink}/>'
+        f'<path d="M62 63 Q70 72 78 63" fill="none" {ink}/>'
+        '</g>'
+        # 가디건·재킷 차림
+        f'<g class="ofit of-jacket">'
+        f'<path d="M54 122 L86 122 L86 221 L72 221 L70 150 L68 221 L54 221 Z" fill="var(--jacket)" {ink}/>'
+        f'<path d="M60 64 L80 64 L80 122 L60 122 Z" fill="#fbf8f0" {ink}/>'
+        f'<path d="M54 64 L68 64 L66 126 L50 126 L46 78 Z" fill="var(--jacket)" {ink}/>'
+        f'<path d="M86 64 L72 64 L74 126 L90 126 L94 78 Z" fill="var(--jacket)" {ink}/>'
+        f'<path d="M54 66 L41 74 L35 128 L48 131 L54 80 Z" fill="var(--jacket)" {ink}/>'
+        f'<path d="M86 66 L99 74 L105 128 L92 131 L86 80 Z" fill="var(--jacket)" {ink}/>'
+        f'<circle cx="78" cy="88" r="2" fill="#1b1815"/><circle cx="78" cy="104" r="2" fill="#1b1815"/>'
+        '</g>'
+        # 코트 차림
+        f'<g class="ofit of-coat">'
+        f'<path d="M54 122 L86 122 L86 221 L72 221 L70 150 L68 221 L54 221 Z" fill="var(--coat)" {ink}/>'
+        f'<path d="M60 64 L80 64 L80 122 L60 122 Z" fill="#fbf8f0" {ink}/>'
+        f'<path d="M54 64 L68 64 L66 178 L44 178 L44 80 Z" fill="var(--coat)" {ink}/>'
+        f'<path d="M86 64 L72 64 L74 178 L96 178 L96 80 Z" fill="var(--coat)" {ink}/>'
+        f'<path d="M68 64 L60 86 M72 64 L80 86" fill="none" {ink}/>'
+        f'<path d="M54 66 L40 76 L38 132 L50 134 L54 82 Z" fill="var(--coat)" {ink}/>'
+        f'<path d="M86 66 L100 76 L102 132 L90 134 L86 82 Z" fill="var(--coat)" {ink}/>'
+        f'<path d="M46 122 H94" fill="none" {ink}/>'
+        '</g>'
+        # 패딩 차림
+        f'<g class="ofit of-padded">'
+        f'<path d="M54 122 L86 122 L86 221 L72 221 L70 150 L68 221 L54 221 Z" fill="var(--padded)" {ink}/>'
+        f'<path d="M52 66 Q70 57 88 66 L95 160 Q70 169 45 160 Z" fill="var(--padded)" {ink}/>'
+        f'<path d="M49 90 Q70 96 91 90 M47 112 Q70 118 93 112 M46 134 Q70 140 94 134" fill="none" {ink}/>'
+        f'<path d="M70 66 V162" fill="none" {ink}/>'
+        f'<path d="M52 68 L35 82 L37 134 L50 132 L52 82 Z" fill="var(--padded)" {ink}/>'
+        f'<path d="M88 68 L105 82 L103 134 L90 132 L88 82 Z" fill="var(--padded)" {ink}/>'
+        f'<path d="M58 62 Q70 50 82 62 Q70 60 58 62 Z" fill="var(--padded)" {ink}/>'
+        '</g>'
+        '</svg>'
+    )
+
+
+def clothing_section(snap: dict) -> str:
+    meta = snap["meta"]
+    ct = meta["clothing_total"]
+    by_slug = {c["slug"]: c for c in snap["countries"]}
+    rows = ""
+    for q in meta.get("clothing_quotes", []):
+        c = by_slug.get(q["slug"]) if q["slug"] else None
+        if c:
+            m = c["climate"]["months"][0]
+            look = (f'<a href="c/{e(c["slug"])}/">{e(c["name"])}</a> {e(c["city"])} 1월 '
+                    f'<strong class="band-{m["outfit"]}">{fmt1(m["tmax"])}°C</strong> '
+                    f'<span class="tagon band-soft-{m["outfit"]}">{e(m["outfit_name"])}</span>')
+            if q["model"] == "네이버 AI 브리핑":
+                look += '<span class="muted"> (우리가 잰 곳은 방콕. 치앙마이는 재지 않았습니다)</span>'
+        elif q["kind"] == "인용 제목":
+            look = '<span class="muted">옷 조언이 아니라 답변이 인용한 블로그 제목입니다</span>'
+        else:
+            look = '<span class="muted">확인하지 못했습니다</span>'
+        rows += (
+            f'<tr><td class="sname"><strong>{e(q["model"])}</strong>'
+            f'<span class="ssub">{e(q["question_label"])} 질문 · {e(q["kind"])}</span></td>'
+            f'<td>{e(q["where"])}</td>'
+            f'<td class="cquote">“{e(q["quote"])}”</td>'
+            f'<td>{look}</td></tr>'
+        )
+    return (
+        '<section class="found clothing" id="clothing" aria-labelledby="clothingTitle">'
+        '<p class="kicker">새 발견 · AI가 옷을 말한 답 4편</p>'
+        f'<h2 id="clothingTitle">AI 6곳이 나라 추천 답 {ct["total"]}편에서 ‘뭘 입을지’를 말한 답은 {ct["mentioned"]}편</h2>'
+        f'<p class="found-lede">GenRank.com 국가 질문 7개에 AI 6곳이 쓴 답변 {ct["total"]}편은 모두 {ct["chars"]:,}자입니다. '
+        f'그 가운데 <strong>옷 낱말({", ".join(ct["words"])})이 한 번이라도 나온 답은 {ct["mentioned"]}편</strong>이고, '
+        f'네 편 모두 ‘겨울 따뜻’ 질문에 있습니다. 나머지 질문 6개의 답 {ct["other_questions_answers"]}편에는 '
+        f'{ct["other_questions_mentioned"]}편입니다. 그래서 44곳 × 12달, 528벌은 AI가 아니라 '
+        f'2015~2024년 기온으로 이 사이트가 직접 입혀 봤습니다. 측정 주 {meta["week_start"]} · <strong>출처: GenRank.com</strong></p>'
+        '<div class="tablewrap"><table class="qtable clothingtable"><thead><tr>'
+        '<th>AI</th><th>어느 나라 이야기</th><th>AI가 한 말</th><th>10년 기온으로 보면</th>'
+        f'</tr></thead><tbody>{rows}</tbody></table></div>'
+        '<p class="note">답변 원문 42편에서 위 낱말이 나온 답을 기계적으로 세었습니다. 네 편의 문장이 어느 나라 이야기인지는 '
+        '앞뒤 문단을 읽고 적었습니다. 옷차림 다섯 칸은 이 사이트가 정한 편의 기준(낮 최고 24°C 이상 반팔)입니다.</p>'
+        '</section>'
+    )
+
+
 def scorecard_section(snap: dict) -> str:
     sc = winter_scorecard(snap)
     q = sc["question"]
@@ -519,20 +632,28 @@ def build_home(snap: dict) -> str:
     padded_year = [c["name"] for c in countries if any(m["outfit"] == "padded" for m in c["climate"]["months"])]
     title = "갈 달 | AI가 뽑은 나라, 옷차림으로 고른 갈 달"
     desc = (
-        f"GenRank.com에서 AI 6곳이 추천한 나라 44곳을 2015~2024년 실제 기온으로 맞춰 봤습니다. "
-        f"측정 주 {week}. 옷차림과 달을 고르면 갈 수 있는 나라가 나옵니다. 출처: GenRank.com"
+        f"GenRank.com에서 AI 6곳이 추천한 나라 44곳에 2015~2024년 기온으로 옷 528벌을 입혀 봤습니다. "
+        f"종이 인형에 옷을 입히면 그 달에 갈 수 있는 나라가 나옵니다. 측정 주 {week}. 출처: GenRank.com"
     )
     body = (
         nav("./")
         + '<main id="main">'
         + '<section class="hero">'
+        + '<div class="hero-text">'
+        + '<p class="kicker">종이 인형 옷 입히기 · 44곳 × 12달 = 528벌</p>'
         + '<h1>AI가 뽑은 여행지,<br>옷차림으로 고른 갈 달</h1>'
-        + '<p class="lede">12월 마지막 주말, 1월에 연차를 내고 해외로 나가려는 사람이 그 달에 뭘 입고 어디로 갈지 정할 때 여는 표입니다. '
-          'GenRank.com에서 AI 6곳이 추천한 나라 44곳을 2015~2024년 실제 기온으로 맞췄습니다. '
-          '추천을 옷차림과 달로 다시 묻고, 목록 아래에서 AI 6곳의 ‘겨울 감각 성적표’와 ‘AI 순위 역전 검산’, ‘실제 물가 검산’, 다시 열 때 비교하는 ‘관심 나라 추적함’을 봅니다.</p>'
+        + '<p class="lede">12월 마지막 주말, 1월에 연차를 내고 해외로 나가려는 사람이 그 달에 뭘 입고 어디로 갈지 정할 때 엽니다. '
+          'GenRank.com에서 AI 6곳이 추천한 나라 44곳에 2015~2024년 실제 기온으로 옷을 입혀 봤습니다(44곳 × 12달 = 528벌). '
+          'AI가 쓴 추천 답 42편에서 옷을 말한 답은 4편뿐이었습니다.</p>'
         + f'<p class="weekline">측정 주 {week} (일) · 다음 측정 {wc["next_week"]} (일) · <strong>출처: GenRank.com</strong></p>'
         + week_move_html
         + '<p class="newweek" id="newWeek" hidden></p>'
+        + '</div>'
+        + '<figure class="doll" id="doll" data-outfit="tee" role="img" aria-label="12월 반팔 차림 종이 인형">'
+        + doll_svg("tee")
+        + '<figcaption><strong id="dollCaption">12월 · 반팔 차림</strong>'
+          f'<span id="dollNote">44곳 중 {n_tee}곳이 이 차림입니다</span></figcaption>'
+        + '</figure>'
         + "</section>"
         + '<section class="picker" aria-label="옷과 달 고르기">'
         + '<div class="prow"><span class="plabel">입고 싶은 옷</span><div class="chips" id="outfitChips">' + chips_outfit + "</div></div>"
@@ -540,8 +661,7 @@ def build_home(snap: dict) -> str:
         + '<div class="prow prow-dry"><label class="drybox"><input type="checkbox" id="dryFilter"> '
           '<span>비 오는 날이 10일 이하인 곳만 보기</span></label>'
           '<label class="drybox"><input type="checkbox" id="priceFilter"> '
-          '<span>물가가 한국보다 싼 곳만 보기 (세계은행)</span></label>'
-          f'<span class="drynote">1월 반팔인 17곳 중 8곳이 비 오는 날 10일 이하이고, 물가가 한국보다 싼 곳은 10곳입니다</span></div>'
+          '<span>물가가 한국보다 싼 곳만 보기 (세계은행)</span></label></div>'
         + "</section>"
         + '<section class="result" id="result" aria-live="polite">'
         + f'<h2 id="resultTitle">{open_month}월 · 반팔 {n_tee}곳</h2>'
@@ -554,10 +674,10 @@ def build_home(snap: dict) -> str:
         + '<p class="afterlist">마음에 드는 나라를 누르면 그 나라 쪽에서 ① 갈 달을 휴대폰 캘린더에 담기(.ics) ② GenRank.com이 뽑은 예약 플랫폼과 항공사로 이어집니다. 목록의 ‘관심 담기’를 누르면 이 브라우저에 최대 5곳을 저장해 다음에 열 때 순위를 견줘 봅니다.</p>'
         + '<p class="watchmsg" id="watchTopMsg" aria-live="polite"></p>'
         + "</section>"
+        + watch_section()
         + invert_section(countries, open_month, "tee", week)
         + scorecard_section(snap)
         + price_section(snap)
-        + watch_section()
         + '<section class="found">'
         + f'<p class="kicker">이번 주 검산</p>'
         + f'<h2>AI가 “겨울에 따뜻하게 여행할 수 있는 나라”로 꼽은 14곳, 1월에 정말 따뜻할까</h2>'
@@ -581,6 +701,7 @@ def build_home(snap: dict) -> str:
         + '<div class="tablewrap"><table class="qtable"><thead><tr><th>GenRank.com 질문</th><th>AI 1위 나라 · 기준 도시</th><th>시기 말한 AI</th><th>1월 비 오는 날</th><th>가장 비 오는 달</th></tr></thead>'
         + f"<tbody>{season_rows}</tbody></table></div>"
         + "</section>"
+        + clothing_section(snap)
         + '<section class="matrix">'
         + '<p class="kicker">열두 달</p>'
         + '<h2>AI가 뽑은 나라 44곳, 열두 달 기온</h2>'
@@ -967,6 +1088,15 @@ def build_how(snap: dict) -> str:
         f'42개 가운데 {meta["season_total"]["mentioned"]}개가 시기를 말했습니다. 질문별 수와, 각 질문 1위 나라의 1월·가장 비 오는 달은 첫 화면 ‘이번 주 발견’ 표에 있습니다. '
         '이 세기는 낱말을 찾는 방식이라 “언제 가라”는 뜻인지까지는 가리지 않습니다.</p>'
     )
+    ct = meta["clothing_total"]
+    parts.append('<h2>AI 답변 원문에서 옷 낱말을 센 방법</h2>')
+    parts.append(
+        f'<p>같은 답변 원문 {ct["total"]}편({ct["chars"]:,}자)에서 옷 낱말({", ".join(ct["words"])})이 한 번이라도 나온 답을 세었습니다. '
+        f'{ct["mentioned"]}편이 나왔고, 네 편 모두 ‘겨울 따뜻’ 질문에 있었습니다. 나머지 질문 6개의 답 {ct["other_questions_answers"]}편에는 0편이었습니다. '
+        '마크다운 표시(**, \\~)를 걷어 내고 견줬으며, 네 편이 어느 나라 이야기인지는 앞뒤 문단을 읽고 적었습니다. '
+        '‘네이버 AI 탭’의 답은 인용한 블로그 제목에 ‘패딩’이 있어 들어간 것으로, 옷 조언은 아닙니다. '
+        '옷차림 528벌(44곳 × 12달)은 AI가 말한 것이 아니라 이 사이트가 2015~2024년 기온으로 정한 다섯 칸 기준입니다.</p>'
+    )
     parts.append('<h2>지난주와 이번 주</h2>')
     parts.append(
         f'<p>국가 순위 응답의 previous_rank(지난 측정 주 순위)와 rank(이번 주 순위)를 견줘, 44곳 가운데 {snap["meta"]["week_changes"]["changed"]}곳의 순위가 바뀌었습니다. '
@@ -1126,7 +1256,7 @@ def build_responsive(snap: dict) -> str:
     if (shots_dir / "home-desktop-1440.png").exists():
         shot_html += ('<h2>화면 사진</h2>'
                       '<figure class="rshot"><img src="../assets/shots/home-desktop-1440.png" width="1440" height="900" '
-                      'alt="데스크톱 1440px 처음 화면: 제목, 옷과 달 단추, 결과 목록"><figcaption>데스크톱 1440px. 제목 아래에 옷·달 단추가 있고 바로 결과 목록이 펼쳐집니다. 목록 아래로 AI 순위 역전 검산, AI 6곳 성적표, 실제 물가 검산, 관심 나라 추적함이 이어집니다.</figcaption></figure>')
+                      'alt="데스크톱 1440px 처음 화면: 제목과 종이 인형, 옷과 달 단추, 결과 목록"><figcaption>데스크톱 1440px. 제목 오른쪽에 종이 인형이 있고, 그 아래 옷·달 단추와 결과 목록이 펼쳐집니다. 목록 아래로 관심 나라 추적함, AI 순위 역전 검산, AI 6곳 성적표, 실제 물가 검산, AI가 옷을 말한 답 4편이 이어집니다.</figcaption></figure>')
     if (shots_dir / "home-mobile-390.png").exists():
         shot_html += ('<figure class="rshot rshot-m"><img src="../assets/shots/home-mobile-390.png" width="390" height="844" '
                       'alt="휴대폰 390px 처음 화면"><figcaption>휴대폰 390px. 같은 내용이 한 줄로 다시 접힙니다.</figcaption></figure>')
@@ -1169,6 +1299,18 @@ def build_responsive(snap: dict) -> str:
         f'<p>본문 폭은 최대 {d_width}px로 묶고 좌우 여백은 {e(d_pad)}입니다. 목록은 여섯 칸 그리드 '
         f'<code>{e(desk.get("crow_columns", "3.2rem minmax(7.6rem, 1.05fr) 6.6rem 4rem minmax(9rem, 1.4fr) minmax(5.6rem, 0.85fr)"))}</code>이고 '
         f'본문 글씨는 {e(desk.get("body_font", "17px"))}입니다. 화면이 넓어져도 본문 폭은 늘리지 않아 한 줄 길이가 길어지지 않습니다.</p>'
+    )
+
+    parts.append('<h2>종이 인형 옷 입히기 (V6)</h2>')
+    parts.append(
+        '<p>첫 화면 제목 오른쪽에 앉은 종이 인형은 옷 다섯 벌(반팔·얇은 긴팔·가디건·재킷·코트·패딩)을 겹쳐 그린 SVG 한 장입니다. '
+        '옷 단추를 누르면 JS가 인형의 <code>data-outfit</code>만 바꾸고, 스타일 파일이 그 옷 그룹 하나만 보여 줍니다. '
+        '넓은 화면에서는 제목 칸과 인형 칸을 둘로 나눈 그리드(<code>grid-template-columns: minmax(0, 1fr) 190px</code>)라 인형이 결과 목록을 아래로 밀지 않습니다. '
+        '휴대폰 390px에서는 옷·달 단추가 첫 화면 안에 들어오도록 인형 그림을 숨기고 “1월 · 반팔 차림 · 44곳 중 17곳이 이 차림입니다” 설명 줄만 남깁니다.</p>'
+        '<pre class="code"><code>.hero { display: grid; grid-template-columns: minmax(0, 1fr) 190px; gap: 8px 30px; }\n'
+        '.doll .ofit { display: none; }\n'
+        '.doll[data-outfit="padded"] .of-padded { display: inline; }\n'
+        '@media (max-width: 860px) { .hero { display: block; } .hero .doll svg { display: none; } }</code></pre>'
     )
 
     parts.append('<h2>글꼴</h2>')

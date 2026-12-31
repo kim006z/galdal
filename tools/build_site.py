@@ -1205,6 +1205,13 @@ def load_responsive() -> dict:
             "fonts": [], "home_weight": {}, "contrast": [], "mobile": {}}
 
 
+def _css_slice(css: str, start: str, end: str) -> str:
+    """style.css 에서 start 부터 end 까지 있는 그대로 잘라낸다."""
+    i = css.index(start)
+    j = css.index(end, i) + len(end)
+    return css[i:j]
+
+
 def build_responsive(snap: dict) -> str:
     week = snap["meta"]["week_start"]
     rp = load_responsive()
@@ -1257,9 +1264,81 @@ def build_responsive(snap: dict) -> str:
         shot_html += ('<h2>화면 사진</h2>'
                       '<figure class="rshot"><img src="../assets/shots/home-desktop-1440.png" width="1440" height="900" '
                       'alt="데스크톱 1440px 처음 화면: 제목과 종이 인형, 옷과 달 단추, 결과 목록"><figcaption>데스크톱 1440px. 제목 오른쪽에 종이 인형이 있고, 그 아래 옷·달 단추와 결과 목록이 펼쳐집니다. 목록 아래로 관심 나라 추적함, AI 순위 역전 검산, AI 6곳 성적표, 실제 물가 검산, AI가 옷을 말한 답 4편이 이어집니다.</figcaption></figure>')
+    if (shots_dir / "clothing-1440.png").exists():
+        shot_html += ('<figure class="rshot"><img src="../assets/shots/clothing-1440.png" width="1064" height="666" '
+                      'alt="새 발견: AI가 옷을 말한 답 4편 표 (데스크톱 1440)"><figcaption>새 발견 ‘AI가 옷을 말한 답 4편’(데스크톱 1440). AI가 쓴 원문과 10년 기온을 나란히 놓은 표입니다.</figcaption></figure>')
     if (shots_dir / "home-mobile-390.png").exists():
         shot_html += ('<figure class="rshot rshot-m"><img src="../assets/shots/home-mobile-390.png" width="390" height="844" '
                       'alt="휴대폰 390px 처음 화면"><figcaption>휴대폰 390px. 같은 내용이 한 줄로 다시 접힙니다.</figcaption></figure>')
+
+    style_css = (SITE / "assets" / "style.css").read_text(encoding="utf-8")
+
+    def pre(code_text: str) -> str:
+        return f'<pre class="code"><code>{e(code_text)}</code></pre>'
+
+    css_tokens = _css_slice(style_css, ":root {", "sans-serif;\n}")
+    css_type = "\n\n".join([
+        _css_slice(style_css, "body {\n  margin: 0;", "overflow-x: hidden;\n}"),
+        _css_slice(style_css, "main { max-width: 1120px;", "padding: 0 28px 40px; }"),
+        _css_slice(style_css, ".hero {\n  padding: 46px 0 26px;", "align-items: start;\n}"),
+        _css_slice(style_css, ".hero h1 {\n  font-family: var(--serif);", "margin: 0 0 18px;\n}"),
+    ])
+    css_grid = "\n\n".join([
+        _css_slice(style_css, ".picker { padding: 20px 0 8px;", "border-bottom: 1px solid var(--rule); }"),
+        _css_slice(style_css, ".prow { display: flex;", "flex-wrap: wrap; }"),
+        _css_slice(style_css, ".chips { display: flex;", "gap: 8px; }"),
+        _css_slice(style_css, ".chead, .crow {", "align-items: baseline;\n}"),
+        _css_slice(style_css, ".crow { padding: 11px 0 10px;", "border-bottom: 1px solid var(--rule); }"),
+    ])
+    mobile_excerpt = "@media (max-width: 860px) {\n" + "\n".join([
+        "  body { font-size: 16px; }",
+        "  main { padding: 0 18px 30px; }",
+        _css_slice(style_css, "  .hero { padding: 28px 0 18px; display: block; }", "  .hero { padding: 28px 0 18px; display: block; }"),
+        "  .hero .doll svg { display: none; }",
+        _css_slice(style_css, "  .chead { display: none; }", "  .crow .now { grid-area: now; }"),
+        _css_slice(style_css, "  .cname { font-size: 1.2rem; }", "  .temp strong { font-size: 1.25rem; }"),
+    ]) + "\n}"
+    spacing_rows = [
+        ("쪽 본문 최대 폭", "main { max-width: 1120px; ... }", "1120px"),
+        ("쪽 좌우 여백 (넓은 화면)", "main { padding: 0 28px 40px; }", "좌우 28px · 아래 40px"),
+        ("쪽 좌우 여백 (390px)", "main { padding: 0 18px 30px; }", "좌우 18px · 아래 30px"),
+        ("첫 화면 위·아래 여백", ".hero { padding: 46px 0 26px; }", "위 46px · 아래 26px"),
+        ("제목 칸·인형 칸", ".hero { grid-template-columns: minmax(0, 1fr) 190px; gap: 8px 30px; }", "인형 칸 190px · 칸 사이 가로 30px · 세로 8px"),
+        ("옷·달 단추 영역", ".picker { padding: 20px 0 8px; }", "위 20px · 아래 8px"),
+        ("단추 줄 사이", ".prow { margin-bottom: 12px; }", "12px"),
+        ("단추 사이", ".chips { gap: 8px; }", "8px"),
+        ("단추 안쪽", ".chip, .mchip { padding: 7px 12px 6px; border-radius: 3px; }", "위 7px · 좌우 12px · 아래 6px · 둥글기 3px"),
+        ("결과 목록 위", ".result { padding: 26px 0 14px; }", "위 26px · 아래 14px"),
+        ("목록 한 줄", ".crow { padding: 11px 0 10px; border-bottom: 1px solid var(--rule); }", "위 11px · 아래 10px · 1px 줄"),
+        ("목록 칸 사이", ".chead, .crow { gap: 12px; }", "12px"),
+        ("검산·성적표·추적함 절", ".score, .invert, .price, .watch { padding: 34px 0 10px; margin-top: 30px; }", "위 34px · 앞 절과 30px"),
+        ("발견·표·질문·다음 절", "section.found ... { padding: 40px 0 8px; margin-top: 34px; }", "위 40px · 앞 절과 34px"),
+        ("본문 글씨", "body { font-size: 17px; line-height: 1.72; letter-spacing: -0.012em; }", "17px · 줄간격 1.72 · 자간 -0.012em"),
+        ("390px 본문 글씨", "body { font-size: 16px; }", "16px"),
+        ("첫 화면 제목", ".hero h1 { font-size: clamp(2.1rem, 4.6vw, 3.7rem); line-height: 1.22; }", "36~63px · 줄간격 1.22"),
+    ]
+    spacing_html = "".join(
+        f'<tr><td>{e(label)}</td><td><code>{e(rule)}</code></td><td>{e(val)}</td></tr>' for label, rule, val in spacing_rows
+    )
+    code_html = (
+        '<h2>스타일 코드로 보는 디자인 (style.css 원문)</h2>'
+        f'<p>화면 간격·글꼴·색·휴대전화 배치를 코드만으로도 확인할 수 있도록 <code>site/assets/style.css</code>'
+        f'({len(style_css.encode("utf-8")):,}바이트)에서 아래 규칙을 글자 그대로 옮겼습니다. '
+        '같은 값이 위 실측 표와 <code>data/responsive_check.json</code>(Chromium 실측)에 있습니다.</p>'
+        '<h3>1. 색과 글꼴 토큰 (:root)</h3>' + pre(css_tokens) +
+        '<p>바탕 종이 <code>#f3eee2</code>, 글씨 잉크 <code>#1b1815</code>, 보조 글씨 <code>#6c6456</code>, 1px 줄 <code>#d6ccb7</code>·<code>#b7ab92</code>. '
+        '온도 다섯 색은 반팔 <code>#bd3f24</code>·얇은 긴팔 <code>#a85f12</code>·가디건·재킷 <code>#6f8737</code>·코트 <code>#2f7289</code>·패딩 <code>#27456c</code> 하나씩만 씁니다. '
+        '글꼴은 자체 호스팅 Galdal Serif(제목·나라 이름)와 Galdal Sans(본문)입니다.</p>'
+        '<h3>2. 본문 타이포그래피와 첫 화면 간격</h3>' + pre(css_type) +
+        '<p>본문 17px·줄간격 1.72·자간 -0.012em, 쪽 폭 최대 1120px·좌우 여백 28px입니다. 첫 화면은 제목 칸과 190px 인형 칸을 나눈 그리드라 제목과 인형이 나란히 앉고 결과 목록을 아래로 밀지 않습니다. 제목은 36~63px 세리프이고 줄간격 1.22입니다.</p>'
+        '<h3>3. 옷·달 단추와 목록 그리드</h3>' + pre(css_grid) +
+        '<p>넓은 화면 목록은 여섯 칸 <code>3.2rem minmax(7.6rem, 1.05fr) 6.6rem 4rem minmax(9rem, 1.4fr) minmax(5.6rem, 0.85fr)</code> 그리드이고 칸 사이는 12px입니다. 카드 상자 대신 1px 가는 줄(<code>border-bottom</code>)로 줄을 나눕니다.</p>'
+        '<h3>4. 휴대전화 390px 규칙 (@media (max-width: 860px))</h3>' + pre(mobile_excerpt) +
+        '<p>860px 이하에서 열 머리줄(.chead)은 사라지고 목록 한 줄(.crow)은 세 칸 그리드와 <code>grid-template-areas</code>로 접힙니다. 인형 그림은 숨기고 설명 줄만 남기며, 본문은 16px·좌우 여백 18px입니다.</p>'
+        '<h3>5. 간격·글꼴 값 한눈에</h3>'
+        '<div class="tablewrap"><table class="qtable"><thead><tr><th>요소</th><th>style.css 규칙</th><th>값</th></tr></thead>'
+        f'<tbody>{spacing_html}</tbody></table></div>'
+    )
 
     parts = [nav("../"), '<main id="main"><article class="page resp">']
     parts.append('<p class="kicker">화면 점검</p><h1>휴대폰과 넓은 화면에서 어떻게 보이나</h1>')
@@ -1270,6 +1349,9 @@ def build_responsive(snap: dict) -> str:
         f'가로 넘침은 <code>document.documentElement.scrollWidth − window.innerWidth</code>로 셉니다. '
         f'측정 주 {week} · <strong>출처: GenRank.com</strong></p>'
     )
+    if shot_html:
+        parts.append(shot_html)
+    parts.append(code_html)
 
     parts.append('<h2>화면 폭별 가로 넘침</h2>')
     parts.append('<p>쪽 자체가 가로로 넘치지 않습니다. 넓은 표는 쪽 대신 표 상자(.tablewrap) 안에서만 가로로 밀립니다.</p>')
@@ -1366,12 +1448,10 @@ def build_responsive(snap: dict) -> str:
         '</ul>'
         f'<p class="more"><a href="../how/">만든 방법과 한계</a>에서 전체 기준을 봅니다.</p>'
     )
-    if shot_html:
-        parts.append(shot_html)
     parts.append('</article></main>')
     parts.append(footer("../", week))
     return head("휴대폰과 넓은 화면에서 어떻게 보이나 | 갈 달 화면 점검",
-                "갈 달을 390·768·1280·1440·1920px에서 실제 Chromium으로 잰 화면 점검. 가로 넘침 0px, 글꼴 용량, 명도 대비, 휴대폰 열 배치를 글로 적었습니다. 출처: GenRank.com",
+                "갈 달을 390·768·1280·1440·1920px에서 실제 Chromium으로 잰 화면 점검. 화면 사진, style.css 원문 코드(색·글꼴·간격·390px 규칙), 가로 넘침 0px, 글꼴 용량, 명도 대비, 휴대폰 열 배치를 글로 적었습니다. 출처: GenRank.com",
                 BASE_URL + "/responsive/", "/assets/og/responsive.png", "../") + "".join(parts) + "\n</body>\n</html>\n"
 
 

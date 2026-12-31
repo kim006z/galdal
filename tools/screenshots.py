@@ -114,7 +114,7 @@ def main() -> int:
     httpd.shutdown()
 
     # /responsive/ 쪽에 보여 줄 처음 화면 두 장을 site 안으로 복사
-    for name in ("home-desktop-1440.png", "home-mobile-390.png"):
+    for name in ("home-desktop-1440.png", "home-mobile-390.png", "clothing-1440.png"):
         (SHOTS / name).write_bytes((OUT / name).read_bytes())
     print("saved", len(list(OUT.glob("*.png"))), "screenshots ->", OUT)
     return 0

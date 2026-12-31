@@ -522,3 +522,52 @@ def test_home_doll_and_clothing_fact():
     css = (SITE / "assets" / "style.css").read_text(encoding="utf-8")
     assert ".hero .doll svg { display: none; }" in css
     assert ".doll[data-outfit=\"padded\"] .of-padded { display: inline; }" in css
+
+
+def test_responsive_page_quotes_style_css_verbatim():
+    css = (SITE / "assets" / "style.css").read_text(encoding="utf-8")
+    html = (SITE / "responsive/index.html").read_text(encoding="utf-8")
+    assert "스타일 코드로 보는 디자인 (style.css 원문)" in html
+    # V7: /responsive/ 에 실린 코드 조각이 style.css 원문 그대로인지 확인한다
+    for snippet in (
+        "--paper: #f3eee2;",
+        "--ink: #1b1815;",
+        "--tee: #bd3f24;",
+        "font-size: 17px;",
+        "line-height: 1.72;",
+        "letter-spacing: -0.012em;",
+        "main { max-width: 1120px; margin: 0 auto; padding: 0 28px 40px; }",
+        "grid-template-columns: minmax(0, 1fr) 190px;",
+        "gap: 8px 30px;",
+        "padding: 46px 0 26px;",
+        "clamp(2.1rem, 4.6vw, 3.7rem)",
+        "grid-template-columns: 3.2rem minmax(7.6rem, 1.05fr) 6.6rem 4rem minmax(9rem, 1.4fr) minmax(5.6rem, 0.85fr);",
+        "@media (max-width: 860px) {",
+        "body { font-size: 16px; }",
+        ".chead { display: none; }",
+        ".hero .doll svg { display: none; }",
+        "grid-template-areas:",
+        "padding: 0 18px 30px;",
+    ):
+        assert snippet in css, snippet
+        assert snippet in html, snippet
+    assert "&quot;rank who temp&quot;" in html
+    # 간격 실측 표 숫자
+    for num in ("1120px", "28px", "18px", "46px", "26px", "12px", "8px", "34px", "40px"):
+        assert num in html
+    # 화면 사진 세 장이 맨 위에 있다
+    for shot in ("home-desktop-1440.png", "clothing-1440.png", "home-mobile-390.png"):
+        assert f"assets/shots/{shot}" in html
+        assert (SITE / "assets" / "shots" / shot).exists()
+    assert html.index("assets/shots/home-desktop-1440.png") < html.index("화면 폭별 가로 넘침")
+
+
+def test_readme_puts_design_evidence_up_front():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    head = readme[: readme.index("## 실행 방법")]
+    for shot in ("media/screenshots/home-desktop-1440.png", "media/screenshots/clothing-1440.png", "media/screenshots/home-mobile-390.png"):
+        assert shot in head, shot
+    for snippet in ("--paper: #f3eee2;", "font-size: 17px;", "@media (max-width: 860px) {", ".chead { display: none; }", "clamp(2.1rem, 4.6vw, 3.7rem)"):
+        assert snippet in head, snippet
+    assert "https://youtu.be/z7oQ75R_AZY" in readme
+    assert "media/galdal-demo-v6.mp4" in readme
